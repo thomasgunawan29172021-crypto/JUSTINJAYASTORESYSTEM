@@ -27,6 +27,10 @@
             var isDark = preference === 'dark' || (preference === 'system' && media.matches);
             document.documentElement.classList.toggle('dark', isDark);
             document.documentElement.dataset.theme = preference;
+            document.documentElement.dataset.effectiveTheme = isDark ? 'dark' : 'light';
+            window.dispatchEvent(new CustomEvent('jj:effective-theme-changed', {
+                detail: { preference: preference, effective: isDark ? 'dark' : 'light' }
+            }));
         }
 
         window.jjTheme = {
@@ -37,7 +41,36 @@
                 apply(preference);
                 window.dispatchEvent(new CustomEvent('jj:theme-changed', { detail: { preference: preference } }));
             },
-            apply: apply
+            apply: apply,
+            effective: function () {
+                return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+            }
+        };
+
+        var uiStyleKey = 'jj:personalization:ui-style:v1:account:{{ auth()->id() }}';
+
+        function getUiStyle() {
+            try {
+                var value = localStorage.getItem(uiStyleKey) || 'default';
+                return ['default', 'stylish', 'pastel'].indexOf(value) !== -1 ? value : 'default';
+            } catch (e) {
+                return 'default';
+            }
+        }
+
+        function applyUiStyle(preference) {
+            document.documentElement.dataset.uiStyle = preference;
+        }
+
+        window.jjUiStyle = {
+            get: getUiStyle,
+            set: function (preference) {
+                if (['default', 'stylish', 'pastel'].indexOf(preference) === -1) return;
+                try { localStorage.setItem(uiStyleKey, preference); } catch (e) {}
+                applyUiStyle(preference);
+                window.dispatchEvent(new CustomEvent('jj:ui-style-changed', { detail: { preference: preference } }));
+            },
+            apply: applyUiStyle
         };
 
         var fontSizeKey = 'jj:personalization:font-size:v1:account:{{ auth()->id() }}';
@@ -67,6 +100,7 @@
         };
 
         apply(getPreference());
+        applyUiStyle(getUiStyle());
         applyFontSize(getFontSize());
         var onSystemChange = function () {
             if (getPreference() === 'system') apply('system');
@@ -362,8 +396,21 @@
         .burger { display: none; background: none; border: 0; font-size: 1.375rem; color: #0f172a; cursor: pointer; }
         .topbar-brand { font-weight: 800; color: #0f172a; }
         .topbar-brand span { color: #10b981; }
-        .topbar-user { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+        .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+        .topbar-user { display: flex; align-items: center; gap: 10px; }
         .topbar-ava { width: 32px; height: 32px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .8125rem; }
+        .quick-theme-toggle {
+            width: 36px; height: 36px; border: 1px solid #dbe4ee; border-radius: 10px;
+            background: #f8fafc; color: #475569; display: grid; place-items: center;
+            cursor: pointer; transition: transform .16s ease, border-color .16s ease, background .16s ease, color .16s ease;
+        }
+        .quick-theme-toggle:hover { transform: translateY(-1px); border-color: #10b981; color: #059669; background: #ecfdf5; }
+        .quick-theme-toggle svg { width: 19px; height: 19px; }
+        .quick-theme-icon--sun { display: none; }
+        html.dark .quick-theme-icon--moon { display: none; }
+        html.dark .quick-theme-icon--sun { display: block; }
+        html.dark .quick-theme-toggle { background: #1e293b; border-color: #334155; color: #fbbf24; }
+        html.dark .quick-theme-toggle:hover { background: #293548; border-color: #f59e0b; color: #fcd34d; }
 
         /* ---------- TAB BAR ---------- */
         .tabbar {
@@ -398,6 +445,10 @@
             }
             .main { margin-left: 0; }
             .burger { display: block; }
+        }
+        @media (max-width: 479px) {
+            .topbar-user > div:first-child { display: none; }
+            .topbar { gap: 9px; padding-inline: 12px; }
         }
 
         /* scrollbar konten */
@@ -460,14 +511,25 @@
             <button class="burger" id="burger" aria-label="Menu">☰</button>
             <span class="topbar-brand">Justin Jaya<span>.</span></span>
 
-            <div class="topbar-user">
-                <div style="text-align:right;line-height:1.1;">
-                    <p style="font-size:.8125rem;font-weight:600;margin:0;">{{ $u->name }}</p>
-                    <p style="font-size:.6875rem;color:#64748b;margin:0;">
-                        {{ $u->role->label() }}{{ $u->branch ? ' · '.$u->branch->code : '' }}
-                    </p>
+            <div class="topbar-actions">
+                <button type="button" class="quick-theme-toggle" id="quick-theme-toggle" aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap">
+                    <svg class="quick-theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8z"/>
+                    </svg>
+                    <svg class="quick-theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+                    </svg>
+                </button>
+
+                <div class="topbar-user">
+                    <div style="text-align:right;line-height:1.1;">
+                        <p style="font-size:.8125rem;font-weight:600;margin:0;">{{ $u->name }}</p>
+                        <p style="font-size:.6875rem;color:#64748b;margin:0;">
+                            {{ $u->role->label() }}{{ $u->branch ? ' · '.$u->branch->code : '' }}
+                        </p>
+                    </div>
+                    <div class="topbar-ava">{{ strtoupper(mb_substr($u->name, 0, 1)) }}</div>
                 </div>
-                <div class="topbar-ava">{{ strtoupper(mb_substr($u->name, 0, 1)) }}</div>
             </div>
         </header>
 
@@ -1025,6 +1087,28 @@
     };
 
     document.querySelectorAll('select[data-searchable]').forEach(window.jjSearchable);
+})();
+</script>
+<script>
+/* Tombol cepat selalu membalik mode yang sedang terlihat. */
+(function () {
+    var button = document.getElementById('quick-theme-toggle');
+    var theme = window.jjTheme;
+    if (!button || !theme) return;
+
+    function syncQuickThemeButton() {
+        var isDark = theme.effective() === 'dark';
+        var label = isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap';
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+    }
+
+    button.addEventListener('click', function () {
+        theme.set(theme.effective() === 'dark' ? 'light' : 'dark');
+    });
+    window.addEventListener('jj:theme-changed', syncQuickThemeButton);
+    window.addEventListener('jj:effective-theme-changed', syncQuickThemeButton);
+    syncQuickThemeButton();
 })();
 </script>
 @stack('scripts')

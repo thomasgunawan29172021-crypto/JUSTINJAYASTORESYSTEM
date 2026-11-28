@@ -89,6 +89,96 @@
             </div>
         </section>
 
+        <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="ui-style-title">
+            <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+                <h2 id="ui-style-title" class="font-bold text-slate-900">Gaya tampilan</h2>
+                <p class="mt-1 text-sm text-slate-500">Pilih karakter warna antarmuka. Stylish dan Pastel aktif hanya saat tampilan terang.</p>
+            </div>
+
+            <fieldset class="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
+                <legend class="sr-only">Pilih gaya tampilan</legend>
+
+                <label class="group cursor-pointer">
+                    <input type="radio" name="ui_style" value="default" class="peer sr-only">
+                    <span class="block rounded-xl border-2 border-slate-200 p-3 transition hover:border-emerald-300 peer-checked:border-emerald-500 peer-checked:ring-4 peer-checked:ring-emerald-500/10">
+                        <span class="flex h-28 overflow-hidden rounded-lg border border-slate-200" style="background:#f1f5f9" aria-hidden="true">
+                            <span class="w-8 p-2" style="background:#0f172a">
+                                <span class="mx-auto block h-3 w-3 rounded" style="background:#10b981"></span>
+                                <span class="mx-auto mt-4 block h-2 w-2 rounded-full" style="background:#94a3b8"></span>
+                                <span class="mx-auto mt-3 block h-2 w-2 rounded-full" style="background:#94a3b8"></span>
+                            </span>
+                            <span class="flex-1 p-2">
+                                <span class="block h-3 rounded" style="background:#fff"></span>
+                                <span class="mt-2 block h-12 rounded" style="background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.08)"></span>
+                                <span class="mt-2 block h-2 w-2/3 rounded" style="background:#cbd5e1"></span>
+                            </span>
+                        </span>
+                        <span class="mt-3 block">
+                            <span class="block text-sm font-bold text-slate-800">Default</span>
+                            <span class="block text-xs text-slate-400">Bersih dan familiar</span>
+                        </span>
+                    </span>
+                </label>
+
+                <label class="group cursor-pointer">
+                    <input type="radio" name="ui_style" value="stylish" class="peer sr-only">
+                    <span class="block rounded-xl border-2 border-slate-200 p-3 transition hover:border-emerald-300 peer-checked:border-emerald-500 peer-checked:ring-4 peer-checked:ring-emerald-500/10">
+                        <span class="flex h-28 overflow-hidden rounded-lg border" style="border-color:#c4b5fd;background:linear-gradient(135deg,#eef2ff,#ecfeff 55%,#fff7ed)" aria-hidden="true">
+                            <span class="w-8 p-2" style="background:linear-gradient(180deg,#4338ca,#7c3aed 55%,#0891b2)">
+                                <span class="mx-auto block h-3 w-3 rounded" style="background:#fb7185"></span>
+                                <span class="mx-auto mt-4 block h-2 w-2 rounded-full" style="background:#fef3c7"></span>
+                                <span class="mx-auto mt-3 block h-2 w-2 rounded-full" style="background:#a5f3fc"></span>
+                            </span>
+                            <span class="flex-1 p-2">
+                                <span class="block h-3 rounded" style="background:rgba(255,255,255,.82)"></span>
+                                <span class="mt-2 grid grid-cols-2 gap-2">
+                                    <span class="block h-12 rounded" style="background:#ede9fe;box-shadow:0 4px 10px rgba(79,70,229,.14)"></span>
+                                    <span class="block h-12 rounded" style="background:#cffafe;box-shadow:0 4px 10px rgba(8,145,178,.12)"></span>
+                                </span>
+                                <span class="mt-2 block h-2 w-2/3 rounded" style="background:#fda4af"></span>
+                            </span>
+                        </span>
+                        <span class="mt-3 block">
+                            <span class="block text-sm font-bold text-slate-800">Stylish</span>
+                            <span class="block text-xs text-slate-400">Modern dan penuh warna</span>
+                        </span>
+                    </span>
+                </label>
+
+                <label class="group cursor-pointer">
+                    <input type="radio" name="ui_style" value="pastel" class="peer sr-only">
+                    <span class="block rounded-xl border-2 border-slate-200 p-3 transition hover:border-emerald-300 peer-checked:border-emerald-500 peer-checked:ring-4 peer-checked:ring-emerald-500/10">
+                        <span class="flex h-28 overflow-hidden rounded-lg border" style="border-color:#e9d5d9;background:linear-gradient(135deg,#fff7ed,#fdf2f8 55%,#f0fdf4)" aria-hidden="true">
+                            <span class="w-8 p-2" style="background:#766a8f">
+                                <span class="mx-auto block h-3 w-3 rounded" style="background:#a8d5ba"></span>
+                                <span class="mx-auto mt-4 block h-2 w-2 rounded-full" style="background:#f6c9c7"></span>
+                                <span class="mx-auto mt-3 block h-2 w-2 rounded-full" style="background:#d8cef0"></span>
+                            </span>
+                            <span class="flex-1 p-2">
+                                <span class="block h-3 rounded" style="background:rgba(255,253,250,.9)"></span>
+                                <span class="mt-2 grid grid-cols-2 gap-2">
+                                    <span class="block h-12 rounded" style="background:#e8ddf5;box-shadow:0 4px 10px rgba(118,106,143,.10)"></span>
+                                    <span class="block h-12 rounded" style="background:#d9efe2;box-shadow:0 4px 10px rgba(93,133,109,.10)"></span>
+                                </span>
+                                <span class="mt-2 block h-2 w-2/3 rounded" style="background:#f3c8ad"></span>
+                            </span>
+                        </span>
+                        <span class="mt-3 block">
+                            <span class="block text-sm font-bold text-slate-800">Pastel</span>
+                            <span class="block text-xs text-slate-400">Lembut dan menenangkan</span>
+                        </span>
+                    </span>
+                </label>
+            </fieldset>
+
+            <div class="flex items-center gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500 sm:px-6" aria-live="polite">
+                <svg class="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span id="ui-style-status">Gaya tampilan siap digunakan.</span>
+            </div>
+        </section>
+
         <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="font-size-title">
             <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
                 <h2 id="font-size-title" class="font-bold text-slate-900">Ukuran tulisan</h2>
@@ -164,7 +254,38 @@
                 syncTheme();
             });
         });
+        window.addEventListener('jj:theme-changed', syncTheme);
         syncTheme();
+    }
+
+    var uiStyle = window.jjUiStyle;
+    var styleChoices = document.querySelectorAll('input[name="ui_style"]');
+    var styleStatus = document.getElementById('ui-style-status');
+    var styleLabels = { default: 'Default', stylish: 'Stylish', pastel: 'Pastel' };
+
+    if (uiStyle && styleChoices.length) {
+        var syncUiStyle = function () {
+            var current = uiStyle.get();
+            var isDark = document.documentElement.classList.contains('dark');
+            styleChoices.forEach(function (input) { input.checked = input.value === current; });
+
+            if (isDark && current !== 'default') {
+                styleStatus.textContent = styleLabels[current] + ' tersimpan. Mode gelap sementara memakai Default; gaya ini kembali saat mode terang.';
+            } else {
+                styleStatus.textContent = 'Gaya aktif: ' + (isDark ? 'Default Gelap' : styleLabels[current]) + '.';
+            }
+        };
+
+        styleChoices.forEach(function (input) {
+            input.addEventListener('change', function () {
+                if (!input.checked) return;
+                uiStyle.set(input.value);
+                syncUiStyle();
+            });
+        });
+        window.addEventListener('jj:ui-style-changed', syncUiStyle);
+        window.addEventListener('jj:effective-theme-changed', syncUiStyle);
+        syncUiStyle();
     }
 
     var fontSize = window.jjFontSize;
