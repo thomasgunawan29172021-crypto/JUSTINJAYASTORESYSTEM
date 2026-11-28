@@ -40,7 +40,34 @@
             apply: apply
         };
 
+        var fontSizeKey = 'jj:personalization:font-size:v1:account:{{ auth()->id() }}';
+
+        function getFontSize() {
+            try {
+                var value = localStorage.getItem(fontSizeKey) || 'standard';
+                return ['standard', 'comfortable', 'large'].indexOf(value) !== -1 ? value : 'standard';
+            } catch (e) {
+                return 'standard';
+            }
+        }
+
+        function applyFontSize(preference) {
+            document.documentElement.dataset.fontSize = preference;
+        }
+
+        window.jjFontSize = {
+            get: getFontSize,
+            set: function (preference) {
+                if (['standard', 'comfortable', 'large'].indexOf(preference) === -1) return;
+                try { localStorage.setItem(fontSizeKey, preference); } catch (e) {}
+                applyFontSize(preference);
+                window.dispatchEvent(new CustomEvent('jj:font-size-changed', { detail: { preference: preference } }));
+            },
+            apply: applyFontSize
+        };
+
         apply(getPreference());
+        applyFontSize(getFontSize());
         var onSystemChange = function () {
             if (getPreference() === 'system') apply('system');
         };
@@ -264,7 +291,7 @@
         }
         .rail-logo {
             width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
-            background: #10b981; color: #fff; font-weight: 800; font-size: 18px; text-decoration: none; margin-bottom: 6px;
+            background: #10b981; color: #fff; font-weight: 800; font-size: 1.125rem; text-decoration: none; margin-bottom: 6px;
         }
         .rail-item {
             width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center;
@@ -300,8 +327,8 @@
         .mega::-webkit-scrollbar { width: 8px; }
         .mega::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
 
-        .mega h2 { font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 2px; }
-        .mega p  { font-size: 13px; color: #64748b; margin: 0 0 8px; padding-bottom: 14px; border-bottom: 2px solid #10b981; }
+        .mega h2 { font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0 0 2px; }
+        .mega p  { font-size: .8125rem; color: #64748b; margin: 0 0 8px; padding-bottom: 14px; border-bottom: 2px solid #10b981; }
 
         .mega-grid {
             display: grid;
@@ -313,13 +340,13 @@
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             gap: 10px; padding: 20px 12px; min-height: 104px;
             border: 1px solid #bfdbfe; border-radius: 14px; background: #eff6ff;
-            text-decoration: none; color: #1e3a5f; font-size: 13px; font-weight: 700; text-align: center;
+            text-decoration: none; color: #1e3a5f; font-size: .8125rem; font-weight: 700; text-align: center;
             transition: .16s ease;
         }
         .tile:hover { transform: translateY(-3px); box-shadow: 0 12px 22px rgba(15,23,42,.12); border-color: #10b981; }
         .tile-ico {
             width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
-            background: #dbeafe; color: #2563eb; font-size: 20px; font-weight: 800;
+            background: #dbeafe; color: #2563eb; font-size: 1.25rem; font-weight: 800;
         }
 
         /* ---------- SCRIM ---------- */
@@ -332,11 +359,11 @@
             position: sticky; top: 0; z-index: 40; height: 56px; background: #fff; border-bottom: 1px solid #e2e8f0;
             display: flex; align-items: center; gap: 12px; padding: 0 16px;
         }
-        .burger { display: none; background: none; border: 0; font-size: 22px; color: #0f172a; cursor: pointer; }
+        .burger { display: none; background: none; border: 0; font-size: 1.375rem; color: #0f172a; cursor: pointer; }
         .topbar-brand { font-weight: 800; color: #0f172a; }
         .topbar-brand span { color: #10b981; }
         .topbar-user { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-        .topbar-ava { width: 32px; height: 32px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+        .topbar-ava { width: 32px; height: 32px; border-radius: 50%; background: #10b981; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .8125rem; }
 
         /* ---------- TAB BAR ---------- */
         .tabbar {
@@ -349,10 +376,10 @@
         .jj-tab.dragging { opacity: .45; }
         .jj-tab {
             display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px 7px 12px; white-space: nowrap;
-            background: #e2e8f0; color: #475569; border-radius: 8px 8px 0 0; font-size: 12.5px; font-weight: 600; cursor: pointer;
+            background: #e2e8f0; color: #475569; border-radius: 8px 8px 0 0; font-size: .78125rem; font-weight: 600; cursor: pointer;
         }
         .jj-tab.active { background: #fff; color: #0f172a; }
-        .jj-tab-x { border: 0; background: none; color: #94a3b8; font-size: 15px; line-height: 1; cursor: pointer; padding: 0 2px; }
+        .jj-tab-x { border: 0; background: none; color: #94a3b8; font-size: .9375rem; line-height: 1; cursor: pointer; padding: 0 2px; }
         .jj-tab-x:hover { color: #f43f5e; }
 
         .content-wrap { flex: 1; padding: 16px; }
@@ -411,7 +438,7 @@
                     <h2>{{ $mod['label'] }}</h2>
                 </div>
                 <button class="mega-close" data-close-mega title="Tutup"
-                        style="width:34px;height:34px;border-radius:50%;border:0;background:#f1f5f9;color:#64748b;font-size:20px;cursor:pointer;flex-shrink:0;">×</button>
+                        style="width:34px;height:34px;border-radius:50%;border:0;background:#f1f5f9;color:#64748b;font-size:1.25rem;cursor:pointer;flex-shrink:0;">×</button>
             </div>
             <p>Pilih menu di modul {{ strtolower($mod['label']) }}.</p>
             <div class="mega-grid">
@@ -435,8 +462,8 @@
 
             <div class="topbar-user">
                 <div style="text-align:right;line-height:1.1;">
-                    <p style="font-size:13px;font-weight:600;margin:0;">{{ $u->name }}</p>
-                    <p style="font-size:11px;color:#64748b;margin:0;">
+                    <p style="font-size:.8125rem;font-weight:600;margin:0;">{{ $u->name }}</p>
+                    <p style="font-size:.6875rem;color:#64748b;margin:0;">
                         {{ $u->role->label() }}{{ $u->branch ? ' · '.$u->branch->code : '' }}
                     </p>
                 </div>

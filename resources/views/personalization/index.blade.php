@@ -88,6 +88,57 @@
                 <span id="theme-status">Preferensi tampilan siap digunakan.</span>
             </div>
         </section>
+
+        <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="font-size-title">
+            <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+                <h2 id="font-size-title" class="font-bold text-slate-900">Ukuran tulisan</h2>
+                <p class="mt-1 text-sm text-slate-500">Perbesar tulisan sekaligus ruang komponen secara proporsional agar tetap nyaman dibaca.</p>
+            </div>
+
+            <fieldset class="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
+                <legend class="sr-only">Pilih ukuran tulisan</legend>
+
+                <label class="group cursor-pointer">
+                    <input type="radio" name="font_size" value="standard" class="peer sr-only">
+                    <span class="flex min-h-32 flex-col justify-between rounded-xl border-2 border-slate-200 p-4 transition hover:border-emerald-300 peer-checked:border-emerald-500 peer-checked:ring-4 peer-checked:ring-emerald-500/10">
+                        <span class="text-slate-800" style="font-size:16px;line-height:1.4" aria-hidden="true">Aa <strong>Teks contoh</strong></span>
+                        <span class="mt-5">
+                            <span class="block text-sm font-bold text-slate-800">Standar</span>
+                            <span class="block text-xs text-slate-400">100% · Tampilan default</span>
+                        </span>
+                    </span>
+                </label>
+
+                <label class="group cursor-pointer">
+                    <input type="radio" name="font_size" value="comfortable" class="peer sr-only">
+                    <span class="flex min-h-32 flex-col justify-between rounded-xl border-2 border-slate-200 p-4 transition hover:border-emerald-300 peer-checked:border-emerald-500 peer-checked:ring-4 peer-checked:ring-emerald-500/10">
+                        <span class="text-slate-800" style="font-size:17.6px;line-height:1.4" aria-hidden="true">Aa <strong>Teks contoh</strong></span>
+                        <span class="mt-5">
+                            <span class="block text-sm font-bold text-slate-800">Nyaman</span>
+                            <span class="block text-xs text-slate-400">110% · Lebih mudah dibaca</span>
+                        </span>
+                    </span>
+                </label>
+
+                <label class="group cursor-pointer">
+                    <input type="radio" name="font_size" value="large" class="peer sr-only">
+                    <span class="flex min-h-32 flex-col justify-between rounded-xl border-2 border-slate-200 p-4 transition hover:border-emerald-300 peer-checked:border-emerald-500 peer-checked:ring-4 peer-checked:ring-emerald-500/10">
+                        <span class="text-slate-800" style="font-size:19.2px;line-height:1.4" aria-hidden="true">Aa <strong>Teks contoh</strong></span>
+                        <span class="mt-5">
+                            <span class="block text-sm font-bold text-slate-800">Besar</span>
+                            <span class="block text-xs text-slate-400">120% · Paling jelas</span>
+                        </span>
+                    </span>
+                </label>
+            </fieldset>
+
+            <div class="flex items-center gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500 sm:px-6" aria-live="polite">
+                <svg class="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span id="font-size-status">Ukuran tulisan siap digunakan.</span>
+            </div>
+        </section>
     </div>
 @endsection
 
@@ -98,23 +149,45 @@
     var choices = document.querySelectorAll('input[name="theme"]');
     var status = document.getElementById('theme-status');
     var labels = { system: 'Ikuti sistem', light: 'Terang', dark: 'Gelap' };
-    if (!theme || !choices.length) return;
 
-    function sync() {
-        var current = theme.get();
-        choices.forEach(function (input) { input.checked = input.value === current; });
-        status.textContent = 'Mode aktif: ' + labels[current] + '.';
+    if (theme && choices.length) {
+        var syncTheme = function () {
+            var current = theme.get();
+            choices.forEach(function (input) { input.checked = input.value === current; });
+            status.textContent = 'Mode aktif: ' + labels[current] + '.';
+        };
+
+        choices.forEach(function (input) {
+            input.addEventListener('change', function () {
+                if (!input.checked) return;
+                theme.set(input.value);
+                syncTheme();
+            });
+        });
+        syncTheme();
     }
 
-    choices.forEach(function (input) {
-        input.addEventListener('change', function () {
-            if (!input.checked) return;
-            theme.set(input.value);
-            sync();
-        });
-    });
+    var fontSize = window.jjFontSize;
+    var fontChoices = document.querySelectorAll('input[name="font_size"]');
+    var fontStatus = document.getElementById('font-size-status');
+    var fontLabels = { standard: 'Standar (100%)', comfortable: 'Nyaman (110%)', large: 'Besar (120%)' };
 
-    sync();
+    if (fontSize && fontChoices.length) {
+        var syncFontSize = function () {
+            var current = fontSize.get();
+            fontChoices.forEach(function (input) { input.checked = input.value === current; });
+            fontStatus.textContent = 'Ukuran aktif: ' + fontLabels[current] + '.';
+        };
+
+        fontChoices.forEach(function (input) {
+            input.addEventListener('change', function () {
+                if (!input.checked) return;
+                fontSize.set(input.value);
+                syncFontSize();
+            });
+        });
+        syncFontSize();
+    }
 })();
 </script>
 @endpush

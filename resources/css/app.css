@@ -11,6 +11,21 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+/*
+ * Skala tipografi personal. Nilai standar identik dengan desain awal.
+ * Utility berbasis rem membuat teks dan ruang di sekitarnya ikut membesar.
+ */
+html[data-font-size="standard"] { font-size: 100%; }
+html[data-font-size="comfortable"] { font-size: 110%; }
+html[data-font-size="large"] { font-size: 120%; }
+
+/* Ukuran kecil lama memakai px; konversi ke rem tanpa mengubah ukuran default. */
+.text-\[9px\] { font-size: 0.5625rem; }
+.text-\[10px\] { font-size: 0.625rem; }
+.text-\[11px\] { font-size: 0.6875rem; }
+.text-\[12px\] { font-size: 0.75rem; }
+.text-\[13px\] { font-size: 0.8125rem; }
+
 /* Palet gelap global. Layout tetap sama; hanya warna yang berubah. */
 html[data-theme="light"] { color-scheme: light; }
 html.dark { color-scheme: dark; }
