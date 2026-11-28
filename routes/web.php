@@ -92,6 +92,9 @@ Route::get('/', function () {
 Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Preferensi tampilan disimpan di browser per akun; route ini terbuka untuk semua staf.
+    Route::view('/settings/personalization', 'personalization.index')->name('personalization.index');
     
     // ---------------- CRM — PELANGGAN ---------------- (pindah ke sini)
     Route::middleware('crm')->prefix('crm')->name('crm.')->group(function () {

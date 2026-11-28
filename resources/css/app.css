@@ -3,7 +3,90 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/* Theme gelap dikendalikan class dari preferensi akun, bukan selalu dari OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Palet gelap global. Layout tetap sama; hanya warna yang berubah. */
+html[data-theme="light"] { color-scheme: light; }
+html.dark { color-scheme: dark; }
+html.dark body { background: #0f172a; color: #e2e8f0; }
+html.dark .main,
+html.dark .tabbar { background: #0f172a; }
+html.dark .topbar,
+html.dark .mega { background: #111827; border-color: #334155; }
+html.dark .mega h2,
+html.dark .topbar-brand,
+html.dark .burger { color: #f8fafc; }
+html.dark .mega p { color: #94a3b8; }
+html.dark .tile { background: #172033; border-color: #334155; color: #dbeafe; }
+html.dark .tile-ico { background: #1e3a5f; color: #93c5fd; }
+html.dark .jj-tab { background: #1e293b; color: #94a3b8; }
+html.dark .jj-tab.active { background: #111827; color: #f8fafc; }
+html.dark .mega-close { background: #1e293b !important; color: #94a3b8 !important; }
+
+html.dark .bg-white { background-color: #111827; }
+html.dark .bg-slate-50 { background-color: #172033; }
+html.dark .bg-slate-100 { background-color: #1e293b; }
+html.dark .bg-slate-200 { background-color: #334155; }
+html.dark .border-slate-100 { border-color: #1e293b; }
+html.dark .border-slate-200 { border-color: #334155; }
+html.dark .border-slate-300 { border-color: #475569; }
+html.dark .divide-slate-100 > :not(:last-child) { border-color: #1e293b; }
+html.dark .text-slate-900,
+html.dark .text-slate-800 { color: #f1f5f9; }
+html.dark .text-slate-700 { color: #e2e8f0; }
+html.dark .text-slate-600 { color: #cbd5e1; }
+html.dark .text-slate-500,
+html.dark .text-slate-400 { color: #94a3b8; }
+html.dark input,
+html.dark select,
+html.dark textarea { background-color: #111827; border-color: #475569; color: #e2e8f0; }
+html.dark input::placeholder,
+html.dark textarea::placeholder { color: #64748b; }
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-100 { background-color: #052e2b; }
+html.dark .bg-rose-50,
+html.dark .bg-rose-100 { background-color: #3b1220; }
+html.dark .bg-amber-50,
+html.dark .bg-amber-100 { background-color: #3a2608; }
+html.dark .bg-sky-50,
+html.dark .bg-sky-100 { background-color: #0c2d48; }
+html.dark .bg-violet-50,
+html.dark .bg-violet-100 { background-color: #261747; }
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 { border-color: #047857; }
+html.dark .border-rose-200,
+html.dark .border-rose-300 { border-color: #9f1239; }
+html.dark .border-amber-200,
+html.dark .border-amber-300 { border-color: #a16207; }
+html.dark .border-sky-200,
+html.dark .border-sky-300 { border-color: #0369a1; }
+html.dark .text-emerald-600,
+html.dark .text-emerald-700,
+html.dark .text-emerald-800 { color: #6ee7b7; }
+html.dark .text-rose-600,
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-900 { color: #fda4af; }
+html.dark .text-amber-600,
+html.dark .text-amber-700,
+html.dark .text-amber-800 { color: #fcd34d; }
+html.dark .text-sky-600,
+html.dark .text-sky-700,
+html.dark .text-sky-800,
+html.dark .text-sky-900 { color: #7dd3fc; }
+html.dark .text-violet-600,
+html.dark .text-violet-700,
+html.dark .text-violet-800 { color: #c4b5fd; }
+
+html.dark .theme-preview-light { background-color: #f8fafc; }
+html.dark .theme-preview-light .bg-white { background-color: #fff; }
+html.dark .theme-preview-light .bg-slate-300 { background-color: #cbd5e1; }

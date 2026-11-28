@@ -8,6 +8,46 @@
     @hasSection('autorefresh')
         <meta http-equiv="refresh" content="60">
     @endif
+    <script>
+    /* Terapkan tema sebelum CSS dilukis supaya tidak ada flash terang/gelap. */
+    (function () {
+        var key = 'jj:personalization:theme:v1:account:{{ auth()->id() }}';
+        var media = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function getPreference() {
+            try {
+                var value = localStorage.getItem(key) || 'light';
+                return ['system', 'light', 'dark'].indexOf(value) !== -1 ? value : 'light';
+            } catch (e) {
+                return 'light';
+            }
+        }
+
+        function apply(preference) {
+            var isDark = preference === 'dark' || (preference === 'system' && media.matches);
+            document.documentElement.classList.toggle('dark', isDark);
+            document.documentElement.dataset.theme = preference;
+        }
+
+        window.jjTheme = {
+            get: getPreference,
+            set: function (preference) {
+                if (['system', 'light', 'dark'].indexOf(preference) === -1) return;
+                try { localStorage.setItem(key, preference); } catch (e) {}
+                apply(preference);
+                window.dispatchEvent(new CustomEvent('jj:theme-changed', { detail: { preference: preference } }));
+            },
+            apply: apply
+        };
+
+        apply(getPreference());
+        var onSystemChange = function () {
+            if (getPreference() === 'system') apply('system');
+        };
+        if (media.addEventListener) media.addEventListener('change', onSystemChange);
+        else if (media.addListener) media.addListener(onSystemChange);
+    })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @php
@@ -82,6 +122,7 @@
                 ['Pengaturan Insentif', 'incentives.settings', $isCeo],
             ]],
             'pengaturan' => ['label' => 'Pengaturan', 'tiles' => [
+                ['Personalisasi',     'personalization.index', true],
                 ['User Management',   'users.index', $isCeo],
                 ['Pengaturan Cabang', 'branches.index', $isCeo],
                 ['Pengaturan Harga',  'pricing.settings.index', $isCeo],
@@ -111,6 +152,7 @@
 
         // Emoji untuk logo tile di mega menu
         $tileEmojis = [
+            'personalization.index'         => '🎨',
             'service.dashboard'             => '📊',
             'service.tickets.index'         => '🎫',
             'service.kpi'                   => '🎯',
@@ -200,6 +242,7 @@
             str_starts_with($curRoute, 'users.'),
             str_starts_with($curRoute, 'branches.'),
             str_starts_with($curRoute, 'pricing.')                            => 'pengaturan',
+            str_starts_with($curRoute, 'personalization.')                    => 'pengaturan',
             $curRoute === 'dashboard'                                         => 'dashboard',
             str_starts_with($curRoute, 'calendar.')                            => 'kalender',
             str_starts_with($curRoute, 'warranty.')                           => 'retur',
