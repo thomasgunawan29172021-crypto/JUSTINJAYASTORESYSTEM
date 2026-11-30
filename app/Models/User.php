@@ -6,19 +6,23 @@ use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
 
     public const PROMOTOR_TYPES = [
         'fl' => 'Promotor FL',
         'brand' => 'Promotor Brand',
     ];
 
-    protected $fillable = ['name', 'email', 'phone', 'password', 'role', 'extra_roles', 'branch_id', 'is_active', 'base_salary', 'promotor_type'];
+    protected $fillable = ['name', 'email', 'phone', 'password', 'role', 'extra_roles', 'branch_id', 'is_active', 'base_salary', 'promotor_type', 'payroll_uuid'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -26,11 +30,18 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
-            'role'              => UserRole::class,
-            'extra_roles'       => 'array',
-            'is_active'         => 'boolean',
+            'password' => 'hashed',
+            'role' => UserRole::class,
+            'extra_roles' => 'array',
+            'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            $user->payroll_uuid ??= (string) Str::uuid();
+        });
     }
 
     /** Cabang utama/default. Dipertahankan agar fitur lama tetap kompatibel. */
@@ -45,22 +56,22 @@ class User extends Authenticatable
         return $this->belongsToMany(Branch::class, 'branch_user')->withTimestamps();
     }
 
-    public function workSchedule(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function workSchedule(): HasOne
     {
         return $this->hasOne(WorkSchedule::class);
     }
 
-    public function attendances(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
     }
 
-    public function stores(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    public function stores(): BelongsToMany
     {
         return $this->belongsToMany(Store::class, 'store_user');
     }
 
-    public function brands(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    public function brands(): BelongsToMany
     {
         return $this->belongsToMany(Brand::class, 'brand_user');
     }
@@ -120,15 +131,58 @@ class User extends Authenticatable
     }
 
     // CEO sengaja TIDAK lewat anyRole: CEO cuma sah sebagai jabatan utama.
-    public function isCeo(): bool                   { return $this->role->isCeo(); }
-    public function isManager(): bool               { return $this->anyRole(fn ($r) => $r->isManager()); }
-    public function canAccessService(): bool        { return $this->anyRole(fn ($r) => $r->canAccessService()); }
-    public function canAccessFinance(): bool        { return $this->anyRole(fn ($r) => $r->canAccessFinance()); }
-    public function canReviewIncentivePayment(): bool { return $this->anyRole(fn ($r) => $r->canReviewIncentivePayment()); }
-    public function canCreateWarrantyClaim(): bool  { return $this->anyRole(fn ($r) => $r->canCreateWarrantyClaim()); }
-    public function canProcessWarrantyClaim(): bool { return $this->anyRole(fn ($r) => $r->canProcessWarrantyClaim()); }
-    public function canHandoverWarrantyClaim(): bool { return $this->anyRole(fn ($r) => $r->canHandoverWarrantyClaim()); }
-    public function canNotifyWarrantyCustomer(): bool { return $this->anyRole(fn ($r) => $r->canNotifyWarrantyCustomer()); }
-    public function canManageSupplierClaim(): bool  { return $this->anyRole(fn ($r) => $r->canManageSupplierClaim()); }
-    public function canManageSosmed(): bool         { return $this->anyRole(fn ($r) => $r->canManageSosmed()); }
+    public function isCeo(): bool
+    {
+        return $this->role->isCeo();
+    }
+
+    public function isManager(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->isManager());
+    }
+
+    public function canAccessService(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canAccessService());
+    }
+
+    public function canAccessFinance(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canAccessFinance());
+    }
+
+    public function canReviewIncentivePayment(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canReviewIncentivePayment());
+    }
+
+    public function canCreateWarrantyClaim(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canCreateWarrantyClaim());
+    }
+
+    public function canProcessWarrantyClaim(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canProcessWarrantyClaim());
+    }
+
+    public function canHandoverWarrantyClaim(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canHandoverWarrantyClaim());
+    }
+
+    public function canNotifyWarrantyCustomer(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canNotifyWarrantyCustomer());
+    }
+
+    public function canManageSupplierClaim(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canManageSupplierClaim());
+    }
+
+    public function canManageSosmed(): bool
+    {
+        return $this->anyRole(fn ($r) => $r->canManageSosmed());
+    }
 }

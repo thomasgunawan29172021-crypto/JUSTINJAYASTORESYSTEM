@@ -5,10 +5,10 @@
 @section('content')
     <div class="flex items-center justify-between mb-4">
         <h1 class="text-xl font-bold">User Management</h1>
-        <a href="{{ route('users.create') }}"
-           class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-semibold px-4 py-2">
-            + Akun Baru
-        </a>
+        <div class="flex gap-2">
+            <a href="{{ route('users.trash') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">Trash</a>
+            <a href="{{ route('users.create') }}" class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-semibold px-4 py-2">+ Akun Baru</a>
+        </div>
     </div>
 
     <form method="GET" class="mb-4 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-end">
@@ -99,9 +99,10 @@
                             <a href="{{ route('users.edit', $u) }}" class="text-emerald-700 hover:underline text-xs font-semibold">Edit</a>
                             @if($u->id !== auth()->id())
                                 <form method="POST" action="{{ route('users.destroy', $u) }}" class="inline ml-2"
-                                      onsubmit="return confirm('Hapus akun {{ $u->name }}? Kalau akun ini pernah menangani tiket, hapus akan ditolak — gunakan Nonaktifkan di halaman Edit.')">
+                                      onsubmit="const reason = prompt('Alasan memindahkan {{ addslashes($u->name) }} ke Trash:'); if (!reason) return false; this.querySelector('[name=reason]').value = reason; return confirm('Pindahkan akun ini ke Trash? Akun masih dapat dipulihkan.');">
                                     @csrf @method('DELETE')
-                                    <button class="text-rose-500 hover:underline text-xs font-semibold">Hapus</button>
+                                    <input type="hidden" name="reason">
+                                    <button class="text-rose-500 hover:underline text-xs font-semibold">Ke Trash</button>
                                 </form>
                             @endif
                         </td>
