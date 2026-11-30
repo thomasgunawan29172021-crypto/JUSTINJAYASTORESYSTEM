@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\IncentiveCalculatorService;
 use App\Services\IncentiveMotivationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class IncentiveTest extends TestCase
@@ -16,9 +17,13 @@ class IncentiveTest extends TestCase
     use RefreshDatabase;
 
     private Branch $branch;
+
     private User $staff;
+
     private User $partner;
+
     private User $ceo;
+
     private User $finance;
 
     protected function setUp(): void
@@ -276,5 +281,37 @@ class IncentiveTest extends TestCase
         $this->get(route('incentives.index'))->assertOk();
         $this->get(route('incentives.settings'))->assertOk()->assertSee('Pengaturan target insentif');
         $this->get(route('incentives.edit', $submission))->assertOk()->assertSee('Edit pengajuan');
+    }
+
+    public function test_last_day_of_month_is_included_in_lists_and_calculations(): void
+    {
+        Carbon::setTestNow('2026-11-30 08:00:00');
+
+        try {
+            $this->actingAs($this->staff)->post(route('incentives.store'), $this->payload())
+                ->assertSessionHasNoErrors();
+            $submission = IncentiveSubmission::firstOrFail();
+            $this->actingAs($this->ceo)->patch(route('incentives.decision', $submission), ['decision' => 'approved'])
+                ->assertSessionHasNoErrors();
+            $this->actingAs($this->finance)->patch(route('incentives.payment', $submission), ['payment_status' => 'paid'])
+                ->assertSessionHasNoErrors();
+
+            IncentiveTier::create([
+                'branch_id' => $this->branch->id,
+                'currency' => 'IDR',
+                'type' => 'fl',
+                'min_target' => 500000,
+                'reward_value' => 10,
+            ]);
+
+            $rows = app(IncentiveCalculatorService::class)->calculate('2026-11');
+
+            $this->assertNotNull($rows->firstWhere('type', 'fl'));
+            $this->actingAs($this->finance)->get(route('incentives.index', ['period' => '2026-11']))
+                ->assertOk()
+                ->assertSee('INV-TEST-001');
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

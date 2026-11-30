@@ -87,7 +87,9 @@ class IncentiveMotivationService
             $this->transactionCounts($start, $start->endOfMonth(), null),
             true
         )->where('user_id', $user->id)->values();
-        if ($personal->isEmpty()) return null;
+        if ($personal->isEmpty()) {
+            return null;
+        }
 
         return [
             'title' => 'Selamat & terima kasih, '.$user->name.'! 🎉',
@@ -135,7 +137,8 @@ class IncentiveMotivationService
         $submissions = IncentiveSubmission::with(['participants:id,incentive_submission_id,user_id', 'socialActions:id,incentive_submission_id,beneficiary_id'])
             ->where('approval_status', 'approved')
             ->where('payment_status', 'paid')
-            ->whereBetween('transaction_date', [$start->toDateString(), $end->toDateString()])
+            ->where('transaction_date', '>=', $start->toDateString())
+            ->where('transaction_date', '<', $end->addDay()->startOfDay()->toDateString())
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
             ->get(['id', 'currency']);
 
@@ -160,6 +163,7 @@ class IncentiveMotivationService
                 ?: strcasecmp($a['user']->name, $b['user']->name);
         })->values()->map(function (array $entry, int $index) {
             $entry['rank'] = $index + 1;
+
             return $entry;
         });
     }

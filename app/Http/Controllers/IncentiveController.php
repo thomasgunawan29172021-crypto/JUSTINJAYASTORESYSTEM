@@ -7,6 +7,7 @@ use App\Models\IncentiveSubmission;
 use App\Models\User;
 use App\Services\IncentiveCalculatorService;
 use App\Services\IncentiveMotivationService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -18,20 +19,22 @@ class IncentiveController extends Controller
         Request $request,
         IncentiveCalculatorService $calculator,
         IncentiveMotivationService $motivationService
-    )
-    {
+    ) {
         $filters = $request->validate([
             'period' => ['nullable', 'date_format:Y-m'], 'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'status' => ['nullable', Rule::in(['pending', 'approved', 'rejected'])],
             'payment' => ['nullable', Rule::in(['paid', 'unpaid'])], 'q' => ['nullable', 'string', 'max:100'],
         ]);
         $period = $filters['period'] ?? now()->format('Y-m');
+        $periodStart = CarbonImmutable::parse($period.'-01')->startOfMonth();
+        $periodEndExclusive = $periodStart->addMonth();
         $branchId = isset($filters['branch_id']) ? (int) $filters['branch_id'] : null;
         $user = $request->user();
 
         $submissions = IncentiveSubmission::visibleTo($user)
             ->with(['branch', 'submitter', 'participants.user'])
-            ->whereBetween('transaction_date', [$period.'-01', date('Y-m-t', strtotime($period.'-01'))])
+            ->where('transaction_date', '>=', $periodStart->toDateString())
+            ->where('transaction_date', '<', $periodEndExclusive->toDateString())
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('approval_status', $v))
             ->when($filters['payment'] ?? null, fn ($q, $v) => $q->where('payment_status', $v))
@@ -63,6 +66,7 @@ class IncentiveController extends Controller
                 'submitted_by' => $request->user()->id, 'is_cooperation' => (bool) ($data['is_cooperation'] ?? false),
             ]);
             $this->replaceDetails($submission, $data);
+
             return $submission;
         });
 
@@ -74,6 +78,7 @@ class IncentiveController extends Controller
         $incentive = IncentiveSubmission::visibleTo($request->user())->with([
             'branch', 'submitter', 'decisionMaker', 'paymentChecker', 'items', 'participants.user', 'socialActions.beneficiary',
         ])->findOrFail($incentive->id);
+
         return view('incentives.show', compact('incentive'));
     }
 
@@ -81,6 +86,7 @@ class IncentiveController extends Controller
     {
         abort_unless($request->user()->isCeo(), 403);
         $incentive->load(['items', 'participants', 'socialActions']);
+
         return $this->formView($incentive);
     }
 
@@ -95,6 +101,7 @@ class IncentiveController extends Controller
             ]);
             $this->replaceDetails($incentive, $data);
         });
+
         return redirect()->route('incentives.show', $incentive)->with('ok', 'Data pengajuan berhasil diperbarui oleh CEO.');
     }
 
@@ -110,6 +117,7 @@ class IncentiveController extends Controller
             'decision_by' => $data['decision'] === 'pending' ? null : $request->user()->id,
             'decision_at' => $data['decision'] === 'pending' ? null : now(),
         ]);
+
         return back()->with('ok', $data['decision'] === 'pending' ? 'Persetujuan dibatalkan dan dikembalikan ke antrean.' : 'Keputusan CEO berhasil disimpan.');
     }
 
@@ -120,6 +128,7 @@ class IncentiveController extends Controller
         $incentive->update([
             'payment_status' => $data['payment_status'], 'payment_checked_by' => $request->user()->id, 'payment_checked_at' => now(),
         ]);
+
         return back()->with('ok', 'Status pembayaran berhasil diperbarui Finance.');
     }
 
@@ -149,7 +158,12 @@ class IncentiveController extends Controller
         });
 
         $items = collect($request->input('items', []))->map(function ($item) {
-            foreach (['capital_price', 'sale_price'] as $key) if (isset($item[$key])) $item[$key] = $this->normalizeMoney($item[$key]);
+            foreach (['capital_price', 'sale_price'] as $key) {
+                if (isset($item[$key])) {
+                    $item[$key] = $this->normalizeMoney($item[$key]);
+                }
+            }
+
             return $item;
         })->all();
         $request->merge(['items' => $items]);
@@ -187,6 +201,7 @@ class IncentiveController extends Controller
         if ($social->isNotEmpty() && empty($data['social_beneficiary_id'])) {
             throw ValidationException::withMessages(['social_beneficiary_id' => 'Pilih pegawai penerima insentif rating/follow.']);
         }
+
         return $data;
     }
 
@@ -196,7 +211,8 @@ class IncentiveController extends Controller
         $capital = $sales = 0;
         foreach ($data['items'] as $i => $item) {
             $submission->items()->create([...$item, 'sort_order' => $i]);
-            $capital += (float) $item['capital_price']; $sales += (float) $item['sale_price'];
+            $capital += (float) $item['capital_price'];
+            $sales += (float) $item['sale_price'];
         }
         $submission->update(['total_capital' => $capital, 'total_sales' => $sales, 'total_profit' => $sales - $capital]);
 
@@ -211,15 +227,20 @@ class IncentiveController extends Controller
 
         $submission->socialActions()->delete();
         foreach (collect($data['social'] ?? [])->filter(fn ($name) => filled($name)) as $platform => $account) {
-            if (! array_key_exists($platform, IncentiveSubmission::PLATFORMS)) continue;
+            if (! array_key_exists($platform, IncentiveSubmission::PLATFORMS)) {
+                continue;
+            }
             $submission->socialActions()->create(['beneficiary_id' => $data['social_beneficiary_id'], 'platform' => $platform, 'account_name' => trim($account)]);
         }
     }
 
     private function normalizeMoney(mixed $value): mixed
     {
-        if (! is_string($value)) return $value;
+        if (! is_string($value)) {
+            return $value;
+        }
         $value = trim(str_ireplace(['Rp', 'NT$', 'NTD', ' '], '', $value));
+
         return $value === '' ? $value : str_replace(',', '.', str_replace('.', '', $value));
     }
 }

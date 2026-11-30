@@ -18,36 +18,44 @@ class IncentiveCalculatorService
      * Hitung beberapa bulan sekaligus dengan satu query transaksi dan tier.
      * Masing-masing bulan tetap memakai snapshot target yang berlaku saat itu.
      *
-     * @param  array<int, string>  $periods Format Y-m
+     * @param  array<int, string>  $periods  Format Y-m
      * @return Collection<string, Collection<int, array<string, mixed>>>
      */
     public function calculatePeriods(array $periods, ?int $branchId = null, ?int $userId = null): Collection
     {
         $periods = collect($periods)->filter()->unique()->sort()->values();
-        if ($periods->isEmpty()) return collect();
+        if ($periods->isEmpty()) {
+            return collect();
+        }
 
         $bounds = $periods->mapWithKeys(function (string $period) {
             $start = CarbonImmutable::parse($period.'-01')->startOfMonth();
+
             return [$period => ['start' => $start, 'end' => $start->endOfMonth()]];
         });
         $first = $bounds->first()['start'];
-        $last = $bounds->last()['end'];
+        $lastExclusive = $bounds->last()['start']->addMonth();
 
         $submissions = IncentiveSubmission::with(['participants.user', 'socialActions.beneficiary', 'branch'])
             ->where('approval_status', 'approved')
             ->where('payment_status', 'paid')
-            ->whereBetween('transaction_date', [$first->toDateString(), $last->toDateString()])
+            ->where('transaction_date', '>=', $first->toDateString())
+            ->where('transaction_date', '<', $lastExclusive->toDateString())
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
             ->get();
 
         $groupsByPeriod = $periods->mapWithKeys(fn (string $period) => [$period => collect()]);
         foreach ($submissions as $submission) {
             $period = $submission->transaction_date->format('Y-m');
-            if (! $groupsByPeriod->has($period)) continue;
+            if (! $groupsByPeriod->has($period)) {
+                continue;
+            }
             $groups = $groupsByPeriod->get($period);
 
             foreach ($submission->participants as $participant) {
-                if ($userId && $participant->user_id !== $userId) continue;
+                if ($userId && $participant->user_id !== $userId) {
+                    continue;
+                }
                 $key = implode(':', [$participant->user_id, $submission->branch_id, $submission->currency, $participant->incentive_type]);
                 $metric = ($participant->incentive_type === 'fl' ? (float) $submission->total_profit : (float) $submission->total_sales)
                     * (float) $participant->share_percent / 100;
@@ -76,6 +84,7 @@ class IncentiveCalculatorService
             $activeTiers = $tierGroups->map(function (Collection $group) use ($periodStart) {
                 $eligible = $group->filter(fn ($tier) => $tier->effective_from->lte($periodStart));
                 $latest = $eligible->max(fn ($tier) => $tier->effective_from->format('Y-m-d'));
+
                 return $latest
                     ? $eligible->filter(fn ($tier) => $tier->effective_from->format('Y-m-d') === $latest)->values()
                     : collect();
