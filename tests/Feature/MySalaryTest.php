@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\PayrollEmployee;
+use App\Models\PayrollEntry;
+use App\Models\PayrollPublication;
+use App\Models\PayrollPublicationNotification;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+class MySalaryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-11-30 19:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_finish_publishes_private_salary_history_and_dashboard_notification(): void
+    {
+        $ceo = $this->user('ceo', ['name' => 'Boss']);
+        $alvin = $this->user('frontliner', ['name' => 'Alvin', 'base_salary' => 2_500_000]);
+        $mila = $this->user('frontliner', ['name' => 'Mila', 'base_salary' => 3_200_000]);
+
+        $this->actingAs($ceo)->post(route('payroll.onboard'), ['user_ids' => [$alvin->id, $mila->id]])
+            ->assertSessionHasNoErrors();
+        $alvinEntry = PayrollEntry::where('user_id', $alvin->id)->firstOrFail();
+        $milaEntry = PayrollEntry::where('user_id', $mila->id)->firstOrFail();
+
+        $this->actingAs($ceo)->putJson(route('payroll.entries.update', $alvinEntry), $this->entryPayload([
+            'payroll_name' => 'Alvin Bernafi',
+            'base_salary' => 2_500_000,
+            'diligence_pay' => 100_000,
+            'overtime_pay' => 200_000,
+            'other' => 300_000,
+        ]))->assertOk();
+        $this->actingAs($ceo)->get(route('payroll.entries.print', $alvinEntry))
+            ->assertOk()->assertSee('Alvin Bernafi');
+
+        $this->actingAs($alvin)->get(route('my-salary.index'))
+            ->assertOk()->assertSee('Belum ada slip gaji');
+        $this->actingAs($alvin)->get(route('payroll.index'))->assertForbidden();
+
+        $this->actingAs($ceo)->post(route('payroll.finish'))->assertRedirect();
+        $this->assertDatabaseCount('payroll_publications', 2);
+        $this->assertDatabaseCount('payroll_publication_notifications', 2);
+
+        Carbon::setTestNow('2026-12-01 08:00:00');
+        $alvinPublication = PayrollPublication::where('user_id', $alvin->id)->firstOrFail();
+        $milaPublication = PayrollPublication::where('user_id', $mila->id)->firstOrFail();
+
+        $this->actingAs($alvin)->get(route('dashboard'))
+            ->assertOk()->assertSee('Rincian gaji November 2026 sudah diterbitkan');
+        $this->actingAs($alvin)->get(route('my-salary.index'))
+            ->assertOk()->assertSee('Alvin Bernafi')->assertDontSee('Mila');
+        $this->actingAs($alvin)->get(route('my-salary.show', $milaPublication))->assertForbidden();
+        $this->actingAs($alvin)->get(route('my-salary.show', $alvinPublication))
+            ->assertOk()->assertSee('Gaji pokok')->assertSee('Rp 2.500.000');
+        $this->actingAs($alvin)->get(route('my-salary.print', $alvinPublication))
+            ->assertOk()->assertSee('Cetak / Simpan PDF');
+        $this->assertNotNull(PayrollPublicationNotification::where('user_id', $alvin->id)->firstOrFail()->read_at);
+    }
+
+    public function test_old_period_changes_remain_draft_until_ceo_publishes_revision(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'Suleman', 'base_salary' => 2_000_000]);
+        $this->actingAs($ceo)->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+        $entry = PayrollEntry::where('user_id', $staff->id)->firstOrFail();
+        $this->actingAs($ceo)->post(route('payroll.finish'))->assertRedirect();
+
+        $publication = PayrollPublication::where('user_id', $staff->id)->firstOrFail();
+        $this->assertSame(2_000_000, $publication->payload['entry']['base_salary']);
+        $this->assertSame(1, $publication->revision);
+
+        $this->actingAs($ceo)->putJson(route('payroll.entries.update', $entry), $this->entryPayload([
+            'payroll_name' => 'Suleman',
+            'base_salary' => 2_750_000,
+        ]))->assertOk();
+        $this->assertSame(2_000_000, $publication->fresh()->payload['entry']['base_salary']);
+
+        $this->actingAs($ceo)->post(route('payroll.entries.publish-revision', $entry))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $publication->refresh();
+        $this->assertSame(2, $publication->revision);
+        $this->assertSame(2_750_000, $publication->payload['entry']['base_salary']);
+        $this->assertDatabaseHas('payroll_publication_notifications', [
+            'payroll_publication_id' => $publication->id,
+            'user_id' => $staff->id,
+            'revision' => 2,
+        ]);
+        $this->assertDatabaseHas('payroll_audits', [
+            'event' => 'payslip.revision_published',
+            'period' => '2026-11',
+        ]);
+    }
+
+    public function test_excluded_employee_is_not_published(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'Sensen']);
+        $this->actingAs($ceo)->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+        $employee = PayrollEmployee::where('user_id', $staff->id)->firstOrFail();
+        $this->actingAs($ceo)->delete(route('payroll.employees.remove', $employee))->assertSessionHasNoErrors();
+        $this->actingAs($ceo)->post(route('payroll.finish'))->assertRedirect();
+
+        $this->assertDatabaseMissing('payroll_publications', ['user_id' => $staff->id, 'period' => '2026-11']);
+    }
+
+    private function user(string $role, array $attributes = []): User
+    {
+        $branch = Branch::create([
+            'name' => 'Cabang '.uniqid(),
+            'code' => strtoupper(substr(uniqid(), -8)),
+        ]);
+
+        return User::factory()->create($attributes + [
+            'role' => $role,
+            'branch_id' => $branch->id,
+            'is_active' => true,
+        ]);
+    }
+
+    private function entryPayload(array $overrides = []): array
+    {
+        $other = $overrides['other'] ?? 0;
+        unset($overrides['other']);
+
+        return $overrides + [
+            'payroll_name' => 'Karyawan',
+            'base_salary' => 0,
+            'diligence_pay' => 0,
+            'overtime_pay' => 0,
+            'incentive_pay' => 0,
+            'off_days' => 0,
+            'off_deduction_rate' => 0,
+            'debt_deduction' => 0,
+            'routine_installment' => 0,
+            'deduction_labels' => $other ? ['Potongan lain'] : [],
+            'deduction_amounts' => $other ? [$other] : [],
+        ];
+    }
+}

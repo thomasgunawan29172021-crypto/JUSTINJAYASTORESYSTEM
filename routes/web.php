@@ -12,6 +12,7 @@ use App\Http\Controllers\Crm\FollowUpController;
 use App\Http\Controllers\Crm\SalesController;
 use App\Http\Controllers\Crm\WaitingListController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\IncentiveController;
 use App\Http\Controllers\IncentiveSettingController;
@@ -368,12 +369,18 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     // ---------------- PAYROLL / GAJI (KHUSUS CEO) ----------------
+    Route::get('/gaji-saya', [MySalaryController::class, 'index'])->name('my-salary.index');
+    Route::get('/gaji-saya/{publication}', [MySalaryController::class, 'show'])->name('my-salary.show');
+    Route::get('/gaji-saya/{publication}/cetak', [MySalaryController::class, 'print'])->name('my-salary.print');
+
     Route::middleware('ceo')->prefix('payroll')->name('payroll.')->group(function () {
         Route::get('/', [PayrollController::class, 'index'])->name('index');
         Route::post('/onboard', [PayrollController::class, 'onboard'])->name('onboard');
         Route::post('/employees', [PayrollController::class, 'addEmployee'])->name('employees.add');
         Route::delete('/employees/{employee}', [PayrollController::class, 'removeEmployee'])->name('employees.remove');
         Route::put('/entries/{entry}', [PayrollController::class, 'updateEntry'])->name('entries.update');
+        Route::post('/entries/{entry}/publish-revision', [PayrollController::class, 'publishRevision'])->name('entries.publish-revision');
+        Route::get('/entries/{entry}/print', [PayrollController::class, 'printEntry'])->name('entries.print');
         Route::put('/settings', [PayrollController::class, 'updateSettings'])->name('settings.update');
         Route::post('/employees/{employee}/debts', [PayrollController::class, 'addDebt'])->name('debts.add');
         Route::delete('/debts/{debt}', [PayrollController::class, 'deleteDebt'])->name('debts.delete');

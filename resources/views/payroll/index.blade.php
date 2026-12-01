@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Payroll / Gaji')
+@section('title', 'Gaji Karyawan')
 
 @php
     $rp = fn ($value) => 'Rp '.number_format((int) $value, 0, ',', '.');
@@ -182,12 +182,15 @@
                         <span class="grid h-8 w-8 place-items-center rounded-full bg-emerald-700 text-xs font-extrabold text-white">{{ $number + 1 }}</span>
                         <div><h2 class="font-extrabold text-slate-900" data-payroll-card-name>{{ $entry->payroll_name }}</h2><p class="text-xs text-slate-500">Akun: {{ $entry->account_name }} · UUID {{ Str::limit($entry->account_uuid, 13) }}</p></div>
                     </div>
-                    @if($isCurrent)
-                        <form method="POST" action="{{ route('payroll.employees.remove', $employee) }}" onsubmit="return confirm('Keluarkan {{ $entry->payroll_name }} dari daftar aktif? Riwayat dan backup tidak dihapus.')">@csrf @method('DELETE')<button class="text-xs font-bold text-rose-600">Keluarkan</button></form>
-                    @endif
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('payroll.entries.print', $entry) }}" target="_blank" rel="noopener" class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 transition hover:bg-sky-100">Cetak nota</a>
+                        @if($isCurrent)
+                            <form method="POST" action="{{ route('payroll.employees.remove', $employee) }}" onsubmit="return confirm('Keluarkan {{ $entry->payroll_name }} dari daftar aktif? Riwayat dan backup tidak dihapus.')">@csrf @method('DELETE')<button class="text-xs font-bold text-rose-600">Keluarkan</button></form>
+                        @endif
+                    </div>
                 </div>
 
-                <form method="POST" action="{{ route('payroll.entries.update', $entry) }}" class="p-5" data-no-draft data-payroll-entry-form data-target="employee-{{ $employee->id }}" data-free-off-days="{{ $period->free_off_days }}" data-default-off-deduction="{{ $period->default_off_deduction }}" data-forfeit-diligence="{{ $period->forfeit_diligence ? 1 : 0 }}" data-debt-before="{{ $calc['debt_before'] }}">
+                <form id="payroll-entry-{{ $entry->id }}" method="POST" action="{{ route('payroll.entries.update', $entry) }}" class="p-5" data-no-draft data-payroll-entry-form data-target="employee-{{ $employee->id }}" data-free-off-days="{{ $period->free_off_days }}" data-default-off-deduction="{{ $period->default_off_deduction }}" data-forfeit-diligence="{{ $period->forfeit_diligence ? 1 : 0 }}" data-debt-before="{{ $calc['debt_before'] }}">
                     @csrf @method('PUT')
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <label class="sm:col-span-2"><span class="mb-1 block text-xs font-bold text-slate-600">Nama di payroll & cetakan</span><input name="payroll_name" value="{{ $entry->payroll_name }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold"></label>
@@ -242,6 +245,14 @@
                     </div>
                 </form>
 
+                @if(!$isCurrent && ($period->finished_at || $period->last_backup_revision > 0))
+                    <form method="POST" action="{{ route('payroll.entries.publish-revision', $entry) }}" class="mx-5 mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between" data-payroll-publish-form data-entry-form="payroll-entry-{{ $entry->id }}" data-confirm="Simpan perubahan lalu terbitkan revisi slip {{ $entry->payroll_name }}? Karyawan akan menerima notifikasi baru.">
+                        @csrf
+                        <div><p class="text-sm font-bold text-amber-900">Revisi slip karyawan</p><p class="text-xs text-amber-700">Perubahan belum terlihat oleh karyawan sampai revisi diterbitkan.</p></div>
+                        <button class="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:cursor-wait disabled:opacity-60" data-payroll-publish-button>Terbitkan revisi</button>
+                    </form>
+                @endif
+
                 <details class="border-t border-slate-200 px-5 py-4">
                     <summary class="cursor-pointer text-sm font-extrabold text-slate-700">Kelola utang & riwayat cicilan · sisa setelah gajian {{ $rp($calc['debt_after']) }}</summary>
                     <div class="mt-4 grid gap-5 lg:grid-cols-2">
@@ -269,7 +280,7 @@
             @if($isCurrent)
                 <form method="POST" action="{{ route('payroll.finish') }}" data-payroll-finish-form data-confirm="Selesai gajian {{ $periodLabel }}? Semua perubahan karyawan akan disimpan dahulu, lalu backup immutable dibuat dan payroll berpindah ke bulan berikutnya.">@csrf<button class="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-emerald-950 disabled:cursor-wait disabled:opacity-60" data-payroll-finish-button>✓ Selesai Gajian</button></form>
             @else
-                <p class="max-w-md text-xs text-amber-300">Perubahan bulan lama akan dibuat menjadi satu revisi final saat bulan aktif selesai gajian.</p>
+                <p class="max-w-md text-xs text-amber-300">Simpan perubahan pada karyawan terkait, lalu gunakan tombol “Terbitkan revisi” agar slip karyawan ikut diperbarui.</p>
             @endif
         </div>
     </div>

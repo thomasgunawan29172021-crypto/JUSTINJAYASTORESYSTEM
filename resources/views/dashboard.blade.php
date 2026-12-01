@@ -7,6 +7,22 @@
 @section('content')
     <h1 class="text-2xl font-bold">Hello {{ auth()->user()->name }} 👋</h1>
 
+        @if($salary['notifications']->isNotEmpty())
+            <div class="mt-4 mb-5 space-y-2">
+                @foreach($salary['notifications'] as $notification)
+                    @if($notification->publication)
+                        @php
+                            $salaryNoticeMonth = \Illuminate\Support\Carbon::createFromFormat('Y-m', $notification->period)->locale('id')->translatedFormat('F Y');
+                        @endphp
+                        <a href="{{ route('my-salary.show', $notification->publication) }}" class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 transition hover:bg-emerald-100">
+                            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-600 text-white">🧾</span>
+                            <span class="flex-1"><b>Rincian gaji {{ $salaryNoticeMonth }} {{ $notification->revision > 1 ? 'telah diperbarui' : 'sudah diterbitkan' }}</b><small class="mt-0.5 block text-emerald-700">Klik untuk melihat rincian lengkap.</small></span><span aria-hidden="true">→</span>
+                        </a>
+                    @endif
+                @endforeach
+            </div>
+        @endif
+
         @unless($isCeo)
             <p class="text-slate-500 mt-1 mb-6">Selamat datang di Justin Jaya Store.</p>
 
@@ -23,6 +39,18 @@
                         <p class="text-sm text-emerald-50 mt-0.5">Klik untuk clock-in / clock-out hari ini</p>
                     </div>
                     <span class="ml-auto text-2xl">→</span>
+                </div>
+            </a>
+
+            @php
+                $expectedSalaryMonth = \Illuminate\Support\Carbon::createFromFormat('Y-m', $salary['expectedPeriod'])->locale('id')->translatedFormat('F Y');
+                $latestSalaryMonth = $salary['latest'] ? \Illuminate\Support\Carbon::createFromFormat('Y-m', $salary['latest']->period)->locale('id')->translatedFormat('F Y') : null;
+            @endphp
+            <a href="{{ route('my-salary.index') }}" class="mt-4 block max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-400 hover:shadow-md">
+                <div class="flex items-center gap-4">
+                    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-2xl">🧾</span>
+                    <div class="min-w-0 flex-1"><p class="text-lg font-extrabold text-slate-900">Lihat rincian gaji saya</p>@if($salary['expectedPublished'])<p class="text-sm text-emerald-700">Gaji {{ $expectedSalaryMonth }} sudah diterbitkan</p>@elseif($salary['latest'])<p class="text-sm text-slate-500">Terakhir: {{ $latestSalaryMonth }} · Gaji {{ $expectedSalaryMonth }} belum diterbitkan</p>@else<p class="text-sm text-slate-500">Gaji {{ $expectedSalaryMonth }} belum diterbitkan</p>@endif</div>
+                    <span class="text-xl text-slate-400">→</span>
                 </div>
             </a>
 

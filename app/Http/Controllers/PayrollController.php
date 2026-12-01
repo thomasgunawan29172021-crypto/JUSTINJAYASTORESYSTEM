@@ -15,6 +15,7 @@ use App\Services\PayrollAuditService;
 use App\Services\PayrollBackupService;
 use App\Services\PayrollCalculator;
 use App\Services\PayrollImportService;
+use App\Services\PayrollPublicationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -273,6 +274,38 @@ class PayrollController extends Controller
 
         return redirect()->route('payroll.index', ['period' => $result['next_period']])
             ->with('ok', count($result['backups']).' backup immutable dibuat. Payroll berpindah ke '.$result['next_period'].'.');
+    }
+
+    public function publishRevision(Request $request, PayrollEntry $entry, PayrollPublicationService $publications)
+    {
+        $entry->load('payrollPeriod');
+        abort_unless($entry->is_included, 422, 'Karyawan ini sudah dikeluarkan dari periode payroll.');
+        abort_unless(
+            $entry->payrollPeriod->finished_at || $entry->payrollPeriod->last_backup_revision > 0,
+            422,
+            'Periode ini belum pernah diselesaikan. Gunakan tombol Selesai Gajian untuk publikasi pertama.'
+        );
+
+        $publication = $publications->publishEntry($entry, $request->user(), true);
+
+        return back()->with('ok', "Revisi slip {$entry->payroll_name} diterbitkan (revisi {$publication->revision}).");
+    }
+
+    public function printEntry(PayrollEntry $entry, PayrollCalculator $calculator)
+    {
+        $entry->load(['payrollPeriod', 'payrollEmployee.debts', 'payrollEmployee.debtPayments']);
+        abort_unless($entry->is_included, 404);
+        $period = $entry->payrollPeriod;
+        $rows = collect([[
+            'entry' => $entry,
+            'calculation' => $calculator->calculate($entry, $period),
+        ]]);
+
+        return view('payroll.print', [
+            'period' => $period,
+            'rows' => $rows,
+            'type' => 'slips',
+        ]);
     }
 
     public function backups(Request $request)

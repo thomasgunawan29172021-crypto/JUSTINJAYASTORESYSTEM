@@ -18,6 +18,7 @@ class PayrollBackupService
         private PayrollCalculator $calculator,
         private PayrollAuditService $audit,
         private ManualPayrollService $payroll,
+        private PayrollPublicationService $publications,
     ) {}
 
     public function snapshot(PayrollPeriod $period): array
@@ -182,6 +183,7 @@ class PayrollBackupService
             );
 
             $current->update(['finished_at' => now(), 'finished_by' => $actor->id]);
+            $publications = $this->publications->publishPeriod($current->fresh(), $actor);
             $nextPeriodValue = $this->payroll->nextPeriod($current->period);
             $next = $this->payroll->period($nextPeriodValue, $actor);
 
@@ -200,7 +202,10 @@ class PayrollBackupService
             $this->audit->record($actor, 'payroll.finished', $current->period, null, null, [
                 'next_period' => $nextPeriodValue,
                 'backup_uuids' => collect($backups)->pluck('uuid')->all(),
-            ], ['backup_count' => count($backups)], PayrollPeriod::class, $current->id);
+            ], [
+                'backup_count' => count($backups),
+                'published_payslips' => $publications->count(),
+            ], PayrollPeriod::class, $current->id);
 
             return ['backups' => $backups, 'next_period' => $nextPeriodValue];
         });

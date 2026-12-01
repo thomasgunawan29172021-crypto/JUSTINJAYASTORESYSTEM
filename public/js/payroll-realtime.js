@@ -273,6 +273,27 @@
             return;
         }
 
+        if (form.matches('[data-payroll-publish-form]')) {
+            event.preventDefault();
+            if (!window.confirm(form.dataset.confirm)) return;
+
+            var entryForm = document.getElementById(form.dataset.entryForm);
+            var publishButton = form.querySelector('[data-payroll-publish-button]');
+            publishButton.disabled = true;
+            publishButton.textContent = 'Menyimpan…';
+            window.clearTimeout(entryForm._payrollSaveTimer);
+
+            save(entryForm).then(function () {
+                publishButton.textContent = 'Menerbitkan…';
+                HTMLFormElement.prototype.submit.call(form);
+            }).catch(function (error) {
+                publishButton.disabled = false;
+                publishButton.textContent = 'Terbitkan revisi';
+                window.alert('Revisi belum diterbitkan karena data gagal disimpan.\n\n' + error.message);
+            });
+            return;
+        }
+
         if (!form.matches('[data-payroll-finish-form]')) return;
         event.preventDefault();
         if (!window.confirm(form.dataset.confirm)) return;
