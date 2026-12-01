@@ -24,50 +24,53 @@ class PayrollBackupService
     {
         $period->load(['entries.payrollEmployee.user', 'entries.payrollEmployee.debts', 'entries.payrollEmployee.debtPayments']);
 
-        $employees = $period->entries->map(function ($entry) use ($period) {
-            $profile = $entry->payrollEmployee;
-            $user = $profile?->user;
+        $employees = $period->entries
+            ->where('is_included', true)
+            ->map(function ($entry) use ($period) {
+                $profile = $entry->payrollEmployee;
+                $user = $profile?->user;
 
-            return [
-                'user_id' => $entry->user_id,
-                'account_uuid' => $entry->account_uuid,
-                'account_name' => $entry->account_name,
-                'account_email' => $user?->email,
-                'account_phone' => $user?->phone,
-                'payroll_name' => $entry->payroll_name,
-                'entry' => [
-                    'base_salary' => $entry->base_salary,
-                    'diligence_pay' => $entry->diligence_pay,
-                    'overtime_pay' => $entry->overtime_pay,
-                    'incentive_pay' => $entry->incentive_pay,
-                    'off_days' => $entry->off_days,
-                    'off_deduction_rate' => $entry->off_deduction_rate,
-                    'other_deductions' => $entry->other_deductions ?? [],
-                    'debt_deduction' => $entry->debt_deduction,
-                    'routine_installment' => $entry->routine_installment,
-                ],
-                'profile' => [
-                    'is_enrolled' => $profile?->is_enrolled ?? false,
-                    'diligence_pay' => $profile?->diligence_pay ?? $entry->diligence_pay,
-                    'custom_off_deduction' => $profile?->custom_off_deduction ?? $entry->off_deduction_rate,
-                    'routine_installment' => $profile?->routine_installment ?? $entry->routine_installment,
-                    'recurring_deductions' => $profile?->recurring_deductions ?? $entry->other_deductions ?? [],
-                ],
-                'debts' => $profile?->debts->map(fn ($debt) => [
-                    'date' => $debt->debt_date?->toDateString(),
-                    'amount' => $debt->amount,
-                    'description' => $debt->description,
-                ])->values()->all() ?? [],
-                'debt_payments' => $profile?->debtPayments->map(fn ($payment) => [
-                    'date' => $payment->payment_date?->toDateString(),
-                    'period' => $payment->period,
-                    'amount' => $payment->amount,
-                    'source' => $payment->source,
-                    'description' => $payment->description,
-                ])->values()->all() ?? [],
-                'calculation' => $this->calculator->calculate($entry, $period),
-            ];
-        })->values()->all();
+                return [
+                    'user_id' => $entry->user_id,
+                    'account_uuid' => $entry->account_uuid,
+                    'account_name' => $entry->account_name,
+                    'account_email' => $user?->email,
+                    'account_phone' => $user?->phone,
+                    'payroll_name' => $entry->payroll_name,
+                    'entry' => [
+                        'base_salary' => $entry->base_salary,
+                        'diligence_pay' => $entry->diligence_pay,
+                        'overtime_pay' => $entry->overtime_pay,
+                        'incentive_pay' => $entry->incentive_pay,
+                        'off_days' => $entry->off_days,
+                        'off_deduction_rate' => $entry->off_deduction_rate,
+                        'other_deductions' => $entry->other_deductions ?? [],
+                        'debt_deduction' => $entry->debt_deduction,
+                        'routine_installment' => $entry->routine_installment,
+                        'is_included' => true,
+                    ],
+                    'profile' => [
+                        'is_enrolled' => $profile?->is_enrolled ?? false,
+                        'diligence_pay' => $profile?->diligence_pay ?? $entry->diligence_pay,
+                        'custom_off_deduction' => $profile?->custom_off_deduction ?? $entry->off_deduction_rate,
+                        'routine_installment' => $profile?->routine_installment ?? $entry->routine_installment,
+                        'recurring_deductions' => $profile?->recurring_deductions ?? $entry->other_deductions ?? [],
+                    ],
+                    'debts' => $profile?->debts->map(fn ($debt) => [
+                        'date' => $debt->debt_date?->toDateString(),
+                        'amount' => $debt->amount,
+                        'description' => $debt->description,
+                    ])->values()->all() ?? [],
+                    'debt_payments' => $profile?->debtPayments->map(fn ($payment) => [
+                        'date' => $payment->payment_date?->toDateString(),
+                        'period' => $payment->period,
+                        'amount' => $payment->amount,
+                        'source' => $payment->source,
+                        'description' => $payment->description,
+                    ])->values()->all() ?? [],
+                    'calculation' => $this->calculator->calculate($entry, $period),
+                ];
+            })->values()->all();
 
         return [
             'format' => 'justin-jaya-payroll-backup',
@@ -152,7 +155,7 @@ class PayrollBackupService
         return DB::transaction(function () use ($current, $actor) {
             $current = PayrollPeriod::lockForUpdate()->findOrFail($current->id);
             $current->load('entries.payrollEmployee');
-            foreach ($current->entries as $entry) {
+            foreach ($current->entries->where('is_included', true) as $entry) {
                 if ($entry->payroll_employee_id) {
                     $this->payroll->syncPayment($entry, $actor);
                 }

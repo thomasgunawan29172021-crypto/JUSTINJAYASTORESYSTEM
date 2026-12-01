@@ -84,7 +84,7 @@ class ManualPayrollService
     {
         $user = $employee->user;
 
-        return PayrollEntry::firstOrCreate([
+        $entry = PayrollEntry::firstOrCreate([
             'payroll_period_id' => $period->id,
             'payroll_employee_id' => $employee->id,
         ], [
@@ -98,8 +98,15 @@ class ManualPayrollService
             'other_deductions' => $employee->recurring_deductions ?? [],
             'routine_installment' => $employee->routine_installment ?? 0,
             'debt_deduction' => $this->suggestedDebtDeduction($employee, $employee->routine_installment ?? 0),
+            'is_included' => true,
             'updated_by' => $actor->id,
         ]);
+
+        if (! $entry->is_included) {
+            $entry->update(['is_included' => true, 'updated_by' => $actor->id]);
+        }
+
+        return $entry;
     }
 
     public function markDirty(PayrollPeriod $period, User $actor): void

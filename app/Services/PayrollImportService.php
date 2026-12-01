@@ -192,6 +192,7 @@ class PayrollImportService
                     'other_deductions' => $this->cleanDeductions($entryData['other_deductions'] ?? []),
                     'debt_deduction' => max(0, (int) ($entryData['debt_deduction'] ?? 0)),
                     'routine_installment' => max(0, (int) ($entryData['routine_installment'] ?? 0)),
+                    'is_included' => ($entryData['is_included'] ?? true) !== false,
                     'updated_by' => $actor->id,
                 ]);
 

@@ -21,6 +21,7 @@ class PayrollEntry extends Model
             'other_deductions' => 'array',
             'debt_deduction' => 'integer',
             'routine_installment' => 'integer',
+            'is_included' => 'boolean',
         ];
     }
 

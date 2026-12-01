@@ -178,7 +178,7 @@
                 ['Libur Nasional', 'holidays.index', $isCeo],
             ]],
             'keuangan' => ['label' => 'Keuangan', 'tiles' => [
-                ['Payroll / Gaji', 'payroll.index', $isCeo],
+                ['Gaji Karyawan', 'payroll.index', $isCeo],
                 ['Insentif', 'incentives.index', true],
                 ['Pengaturan Insentif', 'incentives.settings', $isCeo],
             ]],

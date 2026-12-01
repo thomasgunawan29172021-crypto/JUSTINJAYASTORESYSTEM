@@ -40,8 +40,7 @@ class PayrollController extends Controller
 
         $entries = PayrollEntry::query()
             ->where('payroll_period_id', $period->id)
-            ->whereHas('payrollEmployee', fn ($query) => $query->where('is_enrolled', true))
-            ->whereHas('payrollEmployee.user', fn ($query) => $query->where('is_active', true)->whereNull('deleted_at'))
+            ->where('is_included', true)
             ->with(['payrollEmployee.user', 'payrollEmployee.debts', 'payrollEmployee.debtPayments'])
             ->orderBy('payroll_name')
             ->get()
@@ -93,12 +92,20 @@ class PayrollController extends Controller
 
     public function removeEmployee(Request $request, PayrollEmployee $employee, PayrollAuditService $audit, ManualPayrollService $payroll)
     {
-        $before = $employee->toArray();
-        $employee->update(['is_enrolled' => false, 'updated_by' => $request->user()->id]);
         $settings = $payroll->settings($request->user());
         $period = $payroll->period($settings->current_period, $request->user());
+        $entry = PayrollEntry::where('payroll_period_id', $period->id)
+            ->where('payroll_employee_id', $employee->id)
+            ->first();
+        $before = ['employee' => $employee->toArray(), 'entry' => $entry?->toArray()];
+
+        $employee->update(['is_enrolled' => false, 'updated_by' => $request->user()->id]);
+        $entry?->update(['is_included' => false, 'updated_by' => $request->user()->id]);
         $payroll->markDirty($period, $request->user());
-        $audit->record($request->user(), 'employee.removed', $settings->current_period, $employee, $before, $employee->fresh()->toArray());
+        $audit->record($request->user(), 'employee.removed', $settings->current_period, $employee, $before, [
+            'employee' => $employee->fresh()->toArray(),
+            'entry' => $entry?->fresh()->toArray(),
+        ]);
 
         return back()->with('ok', "{$employee->display_name} dikeluarkan dari daftar aktif. Riwayatnya tetap aman.");
     }
@@ -361,6 +368,7 @@ class PayrollController extends Controller
         ]);
         $period = PayrollPeriod::where('period', $data['period'])->firstOrFail();
         $rows = PayrollEntry::where('payroll_period_id', $period->id)
+            ->where('is_included', true)
             ->with(['payrollEmployee.debts', 'payrollEmployee.debtPayments'])
             ->orderBy('payroll_name')->get()
             ->map(fn ($entry) => ['entry' => $entry, 'calculation' => $calculator->calculate($entry, $period)]);

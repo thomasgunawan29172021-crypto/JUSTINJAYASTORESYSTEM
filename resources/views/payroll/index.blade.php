@@ -55,7 +55,7 @@
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
                 <p class="text-xs font-bold uppercase tracking-[.18em] text-emerald-200">Khusus CEO · Manual Payroll</p>
-                <h1 class="mt-1 text-2xl font-extrabold">Payroll / Gaji</h1>
+                <h1 class="mt-1 text-2xl font-extrabold">Gaji Karyawan</h1>
                 <p class="mt-1 max-w-2xl text-sm text-emerald-50/80">Hitung gaji, potongan rutin, serta kasbon secara manual. Semua perubahan dan penutupan periode tercatat di audit log.</p>
             </div>
             <div class="flex flex-wrap gap-2 text-xs font-bold">

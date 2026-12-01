@@ -10,6 +10,8 @@ use App\Models\PayrollEntry;
 use App\Models\PayrollPeriod;
 use App\Models\User;
 use App\Models\UserDeletionAudit;
+use App\Services\ManualPayrollService;
+use App\Services\PayrollBackupService;
 use App\Services\PayrollCalculator;
 use App\Services\PayrollImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -183,6 +185,47 @@ class PayrollSystemTest extends TestCase
         ]);
         $this->assertSame(3_250_000, $staff->fresh()->base_salary);
         $this->assertDatabaseHas('payroll_audits', ['event' => 'period.imported', 'period' => '2026-11']);
+    }
+
+    public function test_removed_employee_is_excluded_from_current_print_and_backup_but_past_period_is_preserved(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'Sensen', 'base_salary' => 3_000_000]);
+        $this->actingAs($ceo);
+        $this->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+
+        $payroll = app(ManualPayrollService::class);
+        $employee = PayrollEmployee::where('user_id', $staff->id)->firstOrFail();
+        $current = PayrollPeriod::where('period', '2026-11')->firstOrFail();
+        $past = $payroll->period('2026-10', $ceo);
+        $pastEntry = $payroll->ensureEntry($employee, $past, $ceo);
+        $currentEntry = PayrollEntry::where('payroll_period_id', $current->id)
+            ->where('payroll_employee_id', $employee->id)
+            ->firstOrFail();
+
+        $this->delete(route('payroll.employees.remove', $employee))->assertSessionHasNoErrors();
+
+        $this->assertFalse($employee->fresh()->is_enrolled);
+        $this->assertFalse($currentEntry->fresh()->is_included);
+        $this->assertTrue($pastEntry->fresh()->is_included);
+        $this->get(route('payroll.print', ['period' => '2026-11', 'type' => 'summary']))
+            ->assertOk()
+            ->assertDontSee('Sensen');
+        $this->get(route('payroll.print', ['period' => '2026-11', 'type' => 'slips']))
+            ->assertOk()
+            ->assertDontSee('Sensen');
+        $this->get(route('payroll.print', ['period' => '2026-10', 'type' => 'summary']))
+            ->assertOk()
+            ->assertSee('Sensen');
+
+        $currentSnapshot = app(PayrollBackupService::class)->snapshot($current->fresh());
+        $this->assertCount(0, $currentSnapshot['employees']);
+
+        $this->post(route('payroll.employees.add'), ['user_id' => $staff->id])->assertSessionHasNoErrors();
+        $this->assertTrue($currentEntry->fresh()->is_included);
+        $this->get(route('payroll.print', ['period' => '2026-11', 'type' => 'summary']))
+            ->assertOk()
+            ->assertSee('Sensen');
     }
 
     public function test_user_management_salary_change_updates_the_active_payroll_entry_and_audit(): void
