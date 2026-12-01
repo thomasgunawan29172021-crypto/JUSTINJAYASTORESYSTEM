@@ -21,6 +21,41 @@
         return 'Rp ' + sign + String(Math.abs(number)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
+    function signedRupiah(value, sign) {
+        return sign + ' ' + rupiah(Math.abs(Number(value) || 0));
+    }
+
+    function setText(form, selector, value) {
+        var element = form.querySelector(selector);
+        if (element) element.textContent = value;
+    }
+
+    function renderOtherDeductions(form) {
+        var container = form.querySelector('[data-payroll-other-breakdown]');
+        if (!container) return;
+
+        var fragment = document.createDocumentFragment();
+        form.querySelectorAll('[data-deduction-row]').forEach(function (row) {
+            var labelInput = row.querySelector('[name="deduction_labels[]"]');
+            var amountInput = row.querySelector('[name="deduction_amounts[]"]');
+            var item = document.createElement('div');
+            var label = document.createElement('span');
+            var amount = document.createElement('b');
+
+            item.className = 'payroll-breakdown-row text-sm';
+            item.setAttribute('data-payroll-other-row', '');
+            label.className = 'payroll-breakdown-label';
+            label.textContent = String(labelInput ? labelInput.value : '').trim() || 'Potongan lain';
+            amount.className = 'payroll-breakdown-value payroll-breakdown-negative';
+            amount.textContent = signedRupiah(amountInput ? Number(digits(amountInput.value)) : 0, '−');
+            item.appendChild(label);
+            item.appendChild(amount);
+            fragment.appendChild(item);
+        });
+
+        container.replaceChildren(fragment);
+    }
+
     function calculate(form, updateGrandTotal) {
         var baseSalary = numberField(form, 'base_salary');
         var diligence = numberField(form, 'diligence_pay');
@@ -31,7 +66,8 @@
         var offRate = specialOffRate > 0 ? specialOffRate : Number(form.dataset.defaultOffDeduction || 0);
         var excessOff = Math.max(0, offDays - Number(form.dataset.freeOffDays || 0));
         var offDeduction = excessOff * offRate;
-        var diligenceReceived = form.dataset.forfeitDiligence === '1' && excessOff > 0 ? 0 : diligence;
+        var diligenceForfeited = form.dataset.forfeitDiligence === '1' && excessOff > 0;
+        var diligenceReceived = diligenceForfeited ? 0 : diligence;
         var otherDeductions = 0;
 
         form.querySelectorAll('[name="deduction_amounts[]"]').forEach(function (input) {
@@ -39,17 +75,27 @@
         });
 
         var debtDeduction = Math.min(numberField(form, 'debt_deduction'), Number(form.dataset.debtBefore || 0));
+        var debtAfter = Math.max(0, Number(form.dataset.debtBefore || 0) - debtDeduction);
         var payable = baseSalary + diligenceReceived + overtime + incentive - offDeduction;
         var net = payable - otherDeductions - debtDeduction;
         form._payrollCalculation = { payable: payable, net: net };
 
-        form.querySelector('[data-payroll-payable]').textContent = rupiah(payable);
-        form.querySelector('[data-payroll-total-deduction]').textContent = '− ' + rupiah(otherDeductions + debtDeduction);
+        setText(form, '[data-payroll-base]', rupiah(baseSalary));
+        setText(form, '[data-payroll-diligence]', signedRupiah(diligenceReceived, '+'));
+        setText(form, '[data-payroll-overtime]', signedRupiah(overtime, '+'));
+        setText(form, '[data-payroll-incentive]', signedRupiah(incentive, '+'));
+        setText(form, '[data-payroll-off-formula]', '(' + excessOff + ' × ' + rupiah(offRate) + ')');
+        setText(form, '[data-payroll-off-deduction]', signedRupiah(offDeduction, '−'));
+        setText(form, '[data-payroll-payable]', rupiah(payable));
+        setText(form, '[data-payroll-debt-deduction]', signedRupiah(debtDeduction, '−'));
+        setText(form, '[data-payroll-debt-after]', rupiah(debtAfter));
+        setText(form, '[data-payroll-diligence-note]', diligenceForfeited ? '(hangus, off melebihi jatah)' : '');
+        renderOtherDeductions(form);
 
         var netElement = form.querySelector('[data-payroll-net]');
         netElement.textContent = rupiah(net);
-        netElement.classList.toggle('text-rose-300', net < 0);
-        netElement.classList.toggle('text-emerald-300', net >= 0);
+        netElement.classList.toggle('payroll-breakdown-negative', net < 0);
+        netElement.classList.toggle('payroll-breakdown-positive', net >= 0);
         form.querySelector('[data-payroll-negative]').classList.toggle('hidden', net >= 0);
 
         var target = form.dataset.target;

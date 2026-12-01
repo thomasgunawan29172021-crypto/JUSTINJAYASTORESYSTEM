@@ -35,6 +35,16 @@
     html.dark .payroll-debt-card .payroll-debt-balance{color:#fde68a}
     html.dark .payroll-debt-card input{border-color:#b45309;background:#111827;color:#f8fafc}
     html.dark .payroll-debt-card input:focus{border-color:#f59e0b;outline-color:rgba(245,158,11,.28)}
+    .payroll-breakdown{border:1px solid #334155;background:linear-gradient(145deg,#0f172a 0%,#111c31 100%);box-shadow:0 10px 24px rgba(15,23,42,.12)}
+    .payroll-breakdown-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.75rem;padding:.2rem 0}
+    .payroll-breakdown-label{min-width:0;color:#cbd5e1;line-height:1.35}
+    .payroll-breakdown-value{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:#f8fafc}
+    .payroll-breakdown-positive{color:#6ee7b7}
+    .payroll-breakdown-negative{color:#fda4af}
+    .payroll-breakdown-subtotal{margin-top:.5rem;border-top:1px dashed #475569;padding-top:.65rem}
+    .payroll-breakdown-net{margin-top:.6rem;border-top:1px solid #475569;padding-top:.75rem}
+    .payroll-breakdown-debt{margin-top:.55rem;text-align:right;color:#94a3b8}
+    @media (max-width:420px){.payroll-breakdown{padding:.9rem}.payroll-breakdown-row{gap:.5rem}.payroll-breakdown-label,.payroll-breakdown-value{font-size:.75rem}.payroll-breakdown-net .payroll-breakdown-label,.payroll-breakdown-net .payroll-breakdown-value{font-size:.95rem}}
     .payroll-mobile-nav.is-collapsed .payroll-mobile-list{display:none}
     .payroll-jump-highlight{animation:payroll-jump-highlight 1.35s ease-out}
     @keyframes payroll-jump-highlight{0%,35%{box-shadow:0 0 0 5px rgba(16,185,129,.3),0 12px 30px rgba(15,23,42,.12);border-color:rgb(5 150 105)}100%{box-shadow:0 1px 2px rgba(15,23,42,.05)}}
@@ -207,10 +217,22 @@
                                 <label><span class="mb-1 block text-xs font-bold">Cicilan rutin</span><input type="text" inputmode="numeric" data-money name="routine_installment" value="{{ $money($entry->routine_installment) }}" required class="w-full rounded-lg border border-amber-300 px-3 py-2 tabular-nums"></label>
                             </div>
                         </div>
-                        <div class="rounded-xl bg-slate-900 p-4 text-white">
-                            <div class="flex justify-between text-sm"><span>Gaji harus dibayar</span><b data-payroll-payable>{{ $rp($calc['payable']) }}</b></div>
-                            <div class="mt-1 flex justify-between text-xs text-slate-300"><span>Potongan lain + kasbon</span><span data-payroll-total-deduction>− {{ $rp($calc['other_deductions'] + $calc['debt_deduction']) }}</span></div>
-                            <div class="mt-3 flex justify-between border-t border-slate-700 pt-3"><b>GAJI BERSIH</b><strong class="text-lg {{ $calc['net'] < 0 ? 'text-rose-300' : 'text-emerald-300' }}" data-payroll-net>{{ $rp($calc['net']) }}</strong></div>
+                        <div class="payroll-breakdown rounded-xl p-4 text-white" aria-label="Rincian perhitungan gaji">
+                            <div class="payroll-breakdown-row text-sm"><span class="payroll-breakdown-label">Gaji pokok</span><b class="payroll-breakdown-value" data-payroll-base>{{ $rp($entry->base_salary) }}</b></div>
+                            <div class="payroll-breakdown-row text-sm"><span class="payroll-breakdown-label">Kerajinan <small class="text-amber-300" data-payroll-diligence-note>{{ $calc['diligence_forfeited'] ? '(hangus, off melebihi jatah)' : '' }}</small></span><b class="payroll-breakdown-value payroll-breakdown-positive" data-payroll-diligence>+ {{ $rp($calc['diligence_received']) }}</b></div>
+                            <div class="payroll-breakdown-row text-sm"><span class="payroll-breakdown-label">Uang lembur</span><b class="payroll-breakdown-value payroll-breakdown-positive" data-payroll-overtime>+ {{ $rp($entry->overtime_pay) }}</b></div>
+                            <div class="payroll-breakdown-row text-sm"><span class="payroll-breakdown-label">Insentif / bonus</span><b class="payroll-breakdown-value payroll-breakdown-positive" data-payroll-incentive>+ {{ $rp($entry->incentive_pay) }}</b></div>
+                            <div class="payroll-breakdown-row text-sm"><span class="payroll-breakdown-label">Potongan off <small data-payroll-off-formula>({{ $calc['off_excess'] }} &times; {{ $rp($calc['off_rate']) }})</small></span><b class="payroll-breakdown-value payroll-breakdown-negative" data-payroll-off-deduction>&minus; {{ $rp($calc['off_deduction']) }}</b></div>
+
+                            <div class="payroll-breakdown-row payroll-breakdown-subtotal text-sm"><strong class="payroll-breakdown-label text-white">Gaji yang harus dibayar</strong><b class="payroll-breakdown-value" data-payroll-payable>{{ $rp($calc['payable']) }}</b></div>
+                            <div data-payroll-other-breakdown>
+                                @foreach($entry->other_deductions ?? [] as $deduction)
+                                    <div class="payroll-breakdown-row text-sm" data-payroll-other-row><span class="payroll-breakdown-label">{{ ($deduction['label'] ?? '') ?: 'Potongan lain' }}</span><b class="payroll-breakdown-value payroll-breakdown-negative">&minus; {{ $rp($deduction['amount'] ?? 0) }}</b></div>
+                                @endforeach
+                            </div>
+                            <div class="payroll-breakdown-row text-sm"><span class="payroll-breakdown-label">Potongan kasbon</span><b class="payroll-breakdown-value payroll-breakdown-negative" data-payroll-debt-deduction>&minus; {{ $rp($calc['debt_deduction']) }}</b></div>
+                            <div class="payroll-breakdown-row payroll-breakdown-net"><strong class="payroll-breakdown-label text-base text-white">Gaji bersih (diterima)</strong><strong class="payroll-breakdown-value text-lg {{ $calc['net'] < 0 ? 'payroll-breakdown-negative' : 'payroll-breakdown-positive' }}" data-payroll-net>{{ $rp($calc['net']) }}</strong></div>
+                            <p class="payroll-breakdown-debt text-xs">Sisa utang setelah gajian: <b class="text-slate-200" data-payroll-debt-after>{{ $rp($calc['debt_after']) }}</b></p>
                             <p class="mt-2 text-xs font-bold text-rose-300 {{ $calc['net'] < 0 ? '' : 'hidden' }}" data-payroll-negative>⚠ Gaji minus. Sistem tetap mengizinkan, tetapi periksa potongannya.</p>
                         </div>
                     </div>

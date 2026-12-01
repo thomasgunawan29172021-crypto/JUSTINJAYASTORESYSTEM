@@ -60,6 +60,9 @@ class PayrollSystemTest extends TestCase
             ->assertSee('Rangkuman A4')
             ->assertSee('data-money', false)
             ->assertSee('data-payroll-entry-form', false)
+            ->assertSee('Rincian perhitungan gaji')
+            ->assertSee('data-payroll-off-formula', false)
+            ->assertSee('data-payroll-debt-after', false)
             ->assertSee('payroll-realtime.js', false);
 
         $this->post(route('payroll.debts.add', $employee), [
