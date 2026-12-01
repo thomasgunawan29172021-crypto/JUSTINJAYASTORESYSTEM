@@ -200,6 +200,96 @@ class IncentiveTest extends TestCase
             ->where('min_target', 2500000)->where('reward_value', 11.5)->exists());
     }
 
+    public function test_ceo_can_backfill_a_historical_target_period_without_changing_the_source_snapshot(): void
+    {
+        Carbon::setTestNow('2026-12-01 08:00:00');
+
+        try {
+            $decemberTier = IncentiveTier::create([
+                'branch_id' => $this->branch->id,
+                'currency' => 'IDR',
+                'type' => 'fl',
+                'effective_from' => '2026-12-01',
+                'label' => 'Bintang 1',
+                'min_target' => 500000,
+                'reward_value' => 10,
+            ]);
+            $decemberBrandTier = IncentiveTier::create([
+                'branch_id' => $this->branch->id,
+                'currency' => 'IDR',
+                'type' => 'brand',
+                'effective_from' => '2026-12-01',
+                'label' => 'Brand Desember',
+                'min_target' => 3000000,
+                'reward_value' => 3,
+            ]);
+            $existingNovemberBrand = IncentiveTier::create([
+                'branch_id' => $this->branch->id,
+                'currency' => 'IDR',
+                'type' => 'brand',
+                'effective_from' => '2026-11-01',
+                'label' => 'Brand November Tersimpan',
+                'min_target' => 3000000,
+                'reward_value' => 7,
+            ]);
+
+            $this->actingAs($this->ceo)->post(route('incentives.settings.copy-period'), [
+                'source_period' => '2026-12',
+                'target_period' => '2026-11',
+            ])->assertRedirect(route('incentives.settings', ['period' => '2026-11']))
+                ->assertSessionHasNoErrors();
+
+            $novemberTier = IncentiveTier::whereDate('effective_from', '2026-11-01')->where('type', 'fl')->firstOrFail();
+            $this->assertEquals(10, (float) $novemberTier->reward_value);
+            $this->assertTrue(IncentiveTier::whereKey($decemberTier->getKey())->whereDate('effective_from', '2026-12-01')
+                ->where('reward_value', 10)->exists());
+            $this->assertTrue(IncentiveTier::whereKey($decemberBrandTier->getKey())->whereDate('effective_from', '2026-12-01')
+                ->where('reward_value', 3)->exists());
+            $this->assertTrue(IncentiveTier::whereKey($existingNovemberBrand->getKey())->whereDate('effective_from', '2026-11-01')
+                ->where('reward_value', 7)->exists());
+
+            $tierCountAfterFirstCopy = IncentiveTier::count();
+            $this->post(route('incentives.settings.copy-period'), [
+                'source_period' => '2026-12',
+                'target_period' => '2026-11',
+            ])->assertSessionHasNoErrors();
+            $this->assertSame($tierCountAfterFirstCopy, IncentiveTier::count());
+            $this->assertTrue(IncentiveTier::whereKey($existingNovemberBrand->getKey())->where('reward_value', 7)->exists());
+            $this->post(route('incentives.settings.copy-period'), [
+                'source_period' => '2026-11',
+                'target_period' => '2026-11',
+            ])->assertSessionHasErrors('source_period');
+            $this->assertSame($tierCountAfterFirstCopy, IncentiveTier::count());
+
+            $this->put(route('incentives.settings.update', $novemberTier), [
+                'effective_period' => '2026-11',
+                'branch_id' => $this->branch->id,
+                'currency' => 'IDR',
+                'type' => 'fl',
+                'label' => 'Bintang 1 November',
+                'min_target' => '500.000',
+                'reward_value' => '12',
+            ])->assertRedirect(route('incentives.settings', ['period' => '2026-11']))
+                ->assertSessionHasNoErrors();
+
+            $this->assertTrue(IncentiveTier::whereDate('effective_from', '2026-11-01')->where('reward_value', 12)->exists());
+            $this->assertTrue(IncentiveTier::whereDate('effective_from', '2026-12-01')->where('reward_value', 10)->exists());
+
+            $this->actingAs($this->staff)->post(route('incentives.store'), $this->payload([
+                'transaction_date' => '2026-11-30',
+            ]))->assertSessionHasNoErrors();
+            $submission = IncentiveSubmission::firstOrFail();
+            $this->actingAs($this->ceo)->patch(route('incentives.decision', $submission), ['decision' => 'approved']);
+            $this->actingAs($this->finance)->patch(route('incentives.payment', $submission), ['payment_status' => 'paid']);
+
+            $fl = app(IncentiveCalculatorService::class)->calculate('2026-11')->firstWhere('type', 'fl');
+            $this->assertEquals(750000, $fl['metric']);
+            $this->assertEquals(90000, $fl['incentive']);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_motivation_dashboard_combines_incentives_ranks_by_nominal_and_flashes_on_login(): void
     {
         IncentiveTier::create(['branch_id' => $this->branch->id, 'currency' => 'IDR', 'type' => 'fl', 'label' => 'Level 1', 'min_target' => 500000, 'reward_value' => 10]);
@@ -281,6 +371,14 @@ class IncentiveTest extends TestCase
         $this->get(route('incentives.index'))->assertOk();
         $this->get(route('incentives.settings'))->assertOk()->assertSee('Pengaturan target insentif');
         $this->get(route('incentives.edit', $submission))->assertOk()->assertSee('Edit pengajuan');
+    }
+
+    public function test_only_ceo_can_copy_incentive_configuration_between_periods(): void
+    {
+        $payload = ['source_period' => '2026-12', 'target_period' => '2026-11'];
+
+        $this->actingAs($this->staff)->post(route('incentives.settings.copy-period'), $payload)->assertForbidden();
+        $this->actingAs($this->finance)->post(route('incentives.settings.copy-period'), $payload)->assertForbidden();
     }
 
     public function test_last_day_of_month_is_included_in_lists_and_calculations(): void

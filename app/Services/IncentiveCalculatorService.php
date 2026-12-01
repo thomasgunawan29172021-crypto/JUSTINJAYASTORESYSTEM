@@ -104,6 +104,8 @@ class IncentiveCalculatorService
         $tier = $availableTiers->filter(fn ($candidate) => (float) $candidate->min_target <= $row['metric'])->last();
         $nextTier = $availableTiers->first(fn ($candidate) => (float) $candidate->min_target > $row['metric']);
 
+        $row['has_tier_configuration'] = $availableTiers->isNotEmpty();
+        $row['has_active_tier'] = (bool) $tier;
         $row['reward_value'] = $tier ? (float) $tier->reward_value : 0;
         $row['tier_label'] = $tier?->label;
         $row['incentive'] = $row['type'] === 'social'
@@ -136,6 +138,8 @@ class IncentiveCalculatorService
             'type' => $type,
             'metric' => 0.0,
             'transactions' => 0,
+            'has_tier_configuration' => false,
+            'has_active_tier' => false,
             'reward_value' => 0.0,
             'tier_label' => null,
             'incentive' => 0.0,
