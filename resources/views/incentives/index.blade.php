@@ -56,7 +56,7 @@
         </div>
 
         @if($motivation['personal']->isEmpty())
-            <div class="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center">
+            <div class="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center dark:border-emerald-700 dark:bg-emerald-950/40">
                 <p class="text-3xl">🌱</p>
                 <p class="mt-2 font-bold text-slate-800">Perjalanan bulan ini siap dimulai</p>
                 <p class="mt-1 text-sm text-slate-500">Belum ada transaksi approved dan lunas atas nama Anda pada periode ini.</p>

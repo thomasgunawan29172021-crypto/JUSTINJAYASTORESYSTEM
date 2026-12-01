@@ -182,10 +182,15 @@ html.dark .bg-white { background-color: #111827; }
 html.dark .bg-slate-50 { background-color: #172033; }
 html.dark .bg-slate-100 { background-color: #1e293b; }
 html.dark .bg-slate-200 { background-color: #334155; }
+html.dark .bg-slate-300 { background-color: #475569; }
+html.dark [class~="border"] { border-color: #334155; }
 html.dark .border-slate-100 { border-color: #1e293b; }
 html.dark .border-slate-200 { border-color: #334155; }
 html.dark .border-slate-300 { border-color: #475569; }
+html.dark .border-slate-400 { border-color: #64748b; }
+html.dark [class~="divide-y"] > :not(:last-child) { border-color: #334155; }
 html.dark .divide-slate-100 > :not(:last-child) { border-color: #1e293b; }
+html.dark .divide-slate-200 > :not(:last-child) { border-color: #334155; }
 html.dark .text-slate-900,
 html.dark .text-slate-800 { color: #f1f5f9; }
 html.dark .text-slate-700 { color: #e2e8f0; }
@@ -197,8 +202,53 @@ html.dark select,
 html.dark textarea { background-color: #111827; border-color: #475569; color: #e2e8f0; }
 html.dark input::placeholder,
 html.dark textarea::placeholder { color: #64748b; }
+html.dark select option { background-color: #111827; color: #e2e8f0; }
+html.dark input:disabled,
+html.dark select:disabled,
+html.dark textarea:disabled { background-color: #1e293b; color: #94a3b8; opacity: 1; }
+html.dark input[type="file"]::file-selector-button {
+    background-color: #334155;
+    border-color: #64748b;
+    color: #f8fafc;
+}
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
+
+/*
+ * Tombol netral yang gelap perlu surface tersendiri di mode gelap. Selector
+ * dibatasi ke kontrol interaktif supaya header/card bg-slate-900 tetap utuh.
+ */
+html.dark :is(button, a, [role="button"]).bg-slate-900,
+html.dark :is(button, a, [role="button"]).bg-slate-800,
+html.dark :is(button, a, [role="button"]).bg-black {
+    background-color: #334155;
+    border-color: #64748b;
+    color: #f8fafc;
+    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .18), 0 1px 2px rgba(0, 0, 0, .24);
+}
+html.dark :is(button, a, [role="button"]).bg-slate-900:hover,
+html.dark :is(button, a, [role="button"]).bg-slate-800:hover,
+html.dark :is(button, a, [role="button"]).bg-black:hover {
+    background-color: #475569;
+    border-color: #94a3b8;
+}
+html.dark :is(button, a, [role="button"]):focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
+}
+html.dark :is(button, a, [role="button"]):disabled,
+html.dark :is(button, a, [role="button"])[aria-disabled="true"] {
+    box-shadow: none;
+    opacity: .55;
+}
+
+/* Utility ber-opasitas tidak tercakup selector warna polos di atas. */
+html.dark [class~="bg-slate-50/70"] { background-color: rgba(30, 41, 59, .72); }
+html.dark [class~="bg-emerald-50/50"] { background-color: rgba(5, 46, 43, .72); }
+html.dark [class~="hover:bg-emerald-50/50"]:hover { background-color: rgba(6, 78, 59, .62); }
+html.dark .hover\:bg-emerald-50:hover,
+html.dark .hover\:bg-emerald-100:hover { background-color: #064e3b; }
+html.dark .hover\:bg-rose-50:hover { background-color: #4c0519; }
 
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-100 { background-color: #052e2b; }
@@ -218,6 +268,7 @@ html.dark .border-amber-200,
 html.dark .border-amber-300 { border-color: #a16207; }
 html.dark .border-sky-200,
 html.dark .border-sky-300 { border-color: #0369a1; }
+html.dark .ring-emerald-100 { --tw-ring-color: #065f46; }
 html.dark .text-emerald-600,
 html.dark .text-emerald-700,
 html.dark .text-emerald-800 { color: #6ee7b7; }
@@ -235,6 +286,9 @@ html.dark .text-sky-900 { color: #7dd3fc; }
 html.dark .text-violet-600,
 html.dark .text-violet-700,
 html.dark .text-violet-800 { color: #c4b5fd; }
+
+/* Badge solid terang tetap memiliki rasio kontras yang aman. */
+html.dark .bg-slate-300.text-slate-700 { color: #f8fafc; }
 
 html.dark .theme-preview-light { background-color: #f8fafc; }
 html.dark .theme-preview-light .bg-white { background-color: #fff; }
