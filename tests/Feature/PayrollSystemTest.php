@@ -426,6 +426,61 @@ class PayrollSystemTest extends TestCase
         $this->assertDatabaseHas('payroll_employees', ['user_id' => $staff->id]);
     }
 
+    public function test_payroll_audit_page_shows_human_readable_changes(): void
+    {
+        $ceo = $this->user('ceo', ['name' => 'Admin']);
+        PayrollAudit::create([
+            'actor_id' => $ceo->id,
+            'actor_name' => 'Admin',
+            'event' => 'entry.updated',
+            'period' => '2026-11',
+            'employee_name' => 'Jane',
+            'before_data' => ['entry' => ['base_salary' => 2_000_000, 'updated_at' => '2026-11-29 18:00:00']],
+            'after_data' => ['entry' => ['base_salary' => 2_500_000, 'updated_at' => '2026-11-29 19:00:00']],
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($ceo)->get(route('payroll.audit'))
+            ->assertOk()
+            ->assertSee('Rincian gaji diperbarui')
+            ->assertSee('Gaji pokok')
+            ->assertSee('Rp 2.000.000')
+            ->assertSee('Rp 2.500.000')
+            ->assertSee('Dilakukan oleh')
+            ->assertSee('Detail teknis (JSON)')
+            ->assertSee('Log disimpan selama 30 hari');
+    }
+
+    public function test_payroll_audit_cleanup_deletes_only_logs_older_than_30_days(): void
+    {
+        $old = PayrollAudit::create([
+            'actor_name' => 'Admin',
+            'event' => 'entry.updated',
+            'employee_name' => 'Log lama',
+            'created_at' => now()->subDays(30)->subSecond(),
+        ]);
+        $boundary = PayrollAudit::create([
+            'actor_name' => 'Admin',
+            'event' => 'entry.updated',
+            'employee_name' => 'Tepat 30 hari',
+            'created_at' => now()->subDays(30),
+        ]);
+        $recent = PayrollAudit::create([
+            'actor_name' => 'Admin',
+            'event' => 'entry.updated',
+            'employee_name' => 'Log baru',
+            'created_at' => now()->subDays(2),
+        ]);
+
+        $this->artisan('payroll:purge-audits')
+            ->expectsOutput('1 log aktivitas payroll yang berumur lebih dari 30 hari dihapus.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseMissing('payroll_audits', ['id' => $old->id]);
+        $this->assertDatabaseHas('payroll_audits', ['id' => $boundary->id]);
+        $this->assertDatabaseHas('payroll_audits', ['id' => $recent->id]);
+    }
+
     private function user(string $role, array $attributes = []): User
     {
         $branch = Branch::create([

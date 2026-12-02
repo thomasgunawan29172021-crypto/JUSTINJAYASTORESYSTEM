@@ -393,7 +393,9 @@ class PayrollController extends Controller
             ->when($filters['employee'] ?? null, fn ($query, $value) => $query->where('employee_name', 'like', '%'.$value.'%'))
             ->orderByDesc('created_at')->paginate(30)->withQueryString();
 
-        return view('payroll.audit', compact('audits', 'filters'));
+        $eventOptions = PayrollAudit::eventLabels();
+
+        return view('payroll.audit', compact('audits', 'filters', 'eventOptions'));
     }
 
     public function print(Request $request, PayrollCalculator $calculator)
