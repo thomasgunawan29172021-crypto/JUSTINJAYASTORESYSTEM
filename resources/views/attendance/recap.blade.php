@@ -5,7 +5,7 @@
 @php use App\Services\AttendanceStatusResolver as R; @endphp
 
 @section('content')
-    <h1 class="text-xl font-bold mb-4">Rekap Absensi — {{ $month->translatedFormat('F Y') }}</h1>
+    <h1 class="text-xl font-bold mb-4">Rekap Absensi — {{ $month->locale('id')->translatedFormat('F Y') }}</h1>
 
     <form method="GET" class="flex flex-wrap items-end gap-2 mb-5">
         <div>

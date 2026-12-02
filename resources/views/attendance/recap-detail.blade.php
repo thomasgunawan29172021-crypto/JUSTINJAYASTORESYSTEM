@@ -12,7 +12,7 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2 mt-1 mb-4">
         <h1 class="text-xl font-bold">
-            {{ $self ? 'Rekap Saya' : 'Rekap — '.$user->name }} · {{ $month->translatedFormat('F Y') }}
+            {{ $self ? 'Rekap Saya' : 'Rekap — '.$user->name }} · {{ $month->locale('id')->translatedFormat('F Y') }}
         </h1>
         <form method="GET">
             <input type="month" name="month" value="{{ $month->format('Y-m') }}"
@@ -51,7 +51,7 @@
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="text-sm font-semibold {{ $isWeekend ? 'text-slate-400' : 'text-slate-700' }}">
-                            {{ $d['date']->translatedFormat('D, d M') }}
+                            {{ $d['date']->locale('id')->translatedFormat('D, d M') }}
                         </span>
                         @if($isToday)
                             <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-medium">hari ini</span>

@@ -31,7 +31,7 @@
         @foreach([['in', $rt->retake_in_requested, 'masuk'], ['out', $rt->retake_out_requested, 'pulang']] as [$type, $flagged, $label])
             @if($flagged)
                 <div class="mb-4 rounded-xl bg-rose-50 border border-rose-300 px-4 py-3">
-                    <p class="text-sm font-bold text-rose-700">🔄 CEO meminta foto ulang — absen {{ $label }} {{ $rt->work_date->translatedFormat('d M Y') }}</p>
+                    <p class="text-sm font-bold text-rose-700">🔄 CEO meminta foto ulang — absen {{ $label }} {{ $rt->work_date->locale('id')->translatedFormat('d F Y') }}</p>
                     @if($rt->retake_reason)<p class="text-xs text-rose-600 mt-0.5">Alasan: {{ $rt->retake_reason }}</p>@endif
 
                     <form method="POST" action="{{ route('attendance.retake', $rt) }}" class="mt-2 retake-form">
@@ -56,7 +56,7 @@
         {{-- ============ KARTU HARI INI ============ --}}
         <div class="bg-white rounded-xl border border-slate-200 p-5">
             <h2 class="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">
-                Hari Ini — {{ now()->translatedFormat('l, d M Y') }}
+                Hari Ini — {{ now()->locale('id')->translatedFormat('l, d F Y') }}
             </h2>
 
             @if($today)
@@ -150,7 +150,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($history as $a)
                             <tr>
-                                <td class="py-2">{{ $a->work_date->translatedFormat('d M') }}</td>
+                                <td class="py-2">{{ $a->work_date->locale('id')->translatedFormat('d M') }}</td>
                                 <td>{{ $a->clock_in_at->format('H:i') }}</td>
                                 <td>{{ $a->clock_out_at?->format('H:i') ?? '—' }}</td>
                                 <td class="space-x-1">

@@ -54,6 +54,66 @@ class AttendanceLocationTest extends TestCase
         ]);
     }
 
+    public function test_attendance_dates_are_displayed_in_indonesian(): void
+    {
+        $branch = $this->branch();
+        $staff = $this->user('frontliner', $branch);
+
+        Attendance::create([
+            'user_id' => $staff->id,
+            'branch_id' => $branch->id,
+            'work_date' => '2026-12-05',
+            'clock_in_at' => '2026-12-05 09:00:00',
+        ]);
+
+        $this->actingAs($staff)
+            ->get(route('attendance.index'))
+            ->assertOk()
+            ->assertSee('Hari Ini — Sabtu, 05 Desember 2026')
+            ->assertSee('05 Des')
+            ->assertDontSee('Saturday')
+            ->assertDontSee('Dec 2026');
+    }
+
+    public function test_attendance_management_pages_use_indonesian_dates(): void
+    {
+        $branch = $this->branch();
+        $ceo = $this->user('ceo', $branch, 'Admin');
+        $staff = $this->user('frontliner', $branch, 'Mila');
+        WorkSchedule::create([
+            'user_id' => $staff->id,
+            'effective_from' => '2026-12-05',
+        ]);
+        $attendance = Attendance::create([
+            'user_id' => $staff->id,
+            'branch_id' => $branch->id,
+            'work_date' => '2026-12-05',
+            'clock_in_at' => '2026-12-05 09:00:00',
+        ]);
+
+        $this->actingAs($ceo)
+            ->get(route('attendance.recap', ['month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Rekap Absensi — Desember 2026')
+            ->assertDontSee('December 2026');
+
+        $this->get(route('attendance.recap.show', [
+            'user' => $staff,
+            'month' => '2026-12',
+        ]))
+            ->assertOk()
+            ->assertSee('Sab, 05 Des')
+            ->assertDontSee('Sat, 05 Dec');
+
+        $this->get(route('attendance.corrections.edit', $attendance))
+            ->assertOk()
+            ->assertSee('Sabtu, 05 Desember 2026');
+
+        $this->get(route('attendance.schedules'))
+            ->assertOk()
+            ->assertSee('05 Des 2026');
+    }
+
     public function test_manager_recap_shows_read_only_locations_manual_and_auto_close_labels(): void
     {
         $branch = $this->branch();

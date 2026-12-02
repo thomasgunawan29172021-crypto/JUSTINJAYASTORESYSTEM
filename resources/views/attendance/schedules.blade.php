@@ -31,7 +31,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-xs text-slate-500">
-                            {{ $u->workSchedule?->effective_from?->translatedFormat('d M Y') ?? '—' }}
+                            {{ $u->workSchedule?->effective_from?->locale('id')->translatedFormat('d M Y') ?? '—' }}
                         </td>
                         <td class="px-4 py-3 text-right">
                             <button type="button" data-sched-open="sched-{{ $u->id }}"

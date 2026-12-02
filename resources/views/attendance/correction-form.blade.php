@@ -10,7 +10,7 @@
         {{ $mode === 'edit' ? 'Koreksi Absen' : 'Input Absen Manual' }} — {{ $user->name }}
     </h1>
     <p class="text-sm text-slate-500 mb-5">
-        {{ $date->translatedFormat('l, d M Y') }} · Setiap perubahan tercatat permanen di audit trail (siapa, kapan, alasan).
+        {{ $date->locale('id')->translatedFormat('l, d F Y') }} · Setiap perubahan tercatat permanen di audit trail (siapa, kapan, alasan).
     </p>
 
     <div class="grid lg:grid-cols-2 gap-4">
