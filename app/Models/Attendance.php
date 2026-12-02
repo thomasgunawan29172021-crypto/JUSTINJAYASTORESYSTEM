@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Attendance extends Model
 {
@@ -12,20 +13,22 @@ class Attendance extends Model
 
     protected $fillable = [
         'user_id', 'branch_id', 'work_date',
-        'clock_in_at', 'clock_in_lat', 'clock_in_lng', 'clock_in_distance_m', 'clock_in_photo',
+        'clock_in_at', 'clock_in_lat', 'clock_in_lng', 'clock_in_distance_m', 'clock_in_accuracy_m', 'clock_in_photo',
         'late_minutes',
-        'clock_out_at', 'clock_out_lat', 'clock_out_lng', 'clock_out_distance_m', 'clock_out_photo',
+        'clock_out_at', 'clock_out_lat', 'clock_out_lng', 'clock_out_distance_m', 'clock_out_accuracy_m', 'clock_out_photo',
         'auto_closed', 'is_off_day',
         'retake_in_requested', 'retake_out_requested', 'retake_reason',
     ];
 
     protected $casts = [
-        'work_date'    => 'date',
-        'clock_in_at'  => 'datetime',
+        'work_date' => 'date',
+        'clock_in_at' => 'datetime',
         'clock_out_at' => 'datetime',
-        'auto_closed'  => 'boolean',
-        'is_off_day'   => 'boolean',
-        'retake_in_requested'  => 'boolean',
+        'clock_in_accuracy_m' => 'integer',
+        'clock_out_accuracy_m' => 'integer',
+        'auto_closed' => 'boolean',
+        'is_off_day' => 'boolean',
+        'retake_in_requested' => 'boolean',
         'retake_out_requested' => 'boolean',
     ];
 
@@ -40,7 +43,7 @@ class Attendance extends Model
         return $this->belongsTo(Branch::class);
     }
 
-    public function corrections(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function corrections(): HasMany
     {
         return $this->hasMany(AttendanceCorrection::class)->orderByDesc('created_at');
     }

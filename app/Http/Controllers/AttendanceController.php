@@ -15,7 +15,7 @@ class AttendanceController extends Controller
 {
     public function index(Request $request)
     {
-        $user     = $request->user();
+        $user = $request->user();
         $schedule = $user->workSchedule;
         $branches = $this->attendanceBranches($user);
 
@@ -25,14 +25,14 @@ class AttendanceController extends Controller
             ->first();
 
         return view('attendance.index', [
-            'schedule'      => $schedule,
+            'schedule' => $schedule,
             'todaySchedule' => $schedule?->dayFor(now()->dayOfWeek),
             // Dipertahankan untuk kompatibilitas view lama.
-            'branch'        => $today?->branch ?? $user->branch ?? $branches->first(),
+            'branch' => $today?->branch ?? $user->branch ?? $branches->first(),
             // View baru boleh menampilkan seluruh cabang yang diizinkan.
-            'branches'      => $branches,
-            'today'         => $today,
-            'history'       => Attendance::with('branch')
+            'branches' => $branches,
+            'today' => $today,
+            'history' => Attendance::with('branch')
                 ->where('user_id', $user->id)
                 ->orderByDesc('work_date')
                 ->limit(14)
@@ -43,7 +43,7 @@ class AttendanceController extends Controller
     public function clockIn(Request $request)
     {
         $user = $request->user();
-        [$lat, $lng, $photo] = $this->validateAbsen($request);
+        [$lat, $lng, $accuracy, $photo] = $this->validateAbsen($request);
 
         $schedule = $user->workSchedule;
         if (! $schedule) {
@@ -68,7 +68,7 @@ class AttendanceController extends Controller
             // Ganti jadwal yang DISETUJUI menggeser jam masuk hari ini.
             // Sengaja di dalam ! $isOffDay: ganti jadwal cuma menggeser JAM, bukan
             // bikin hari libur jadi hari kerja. Nambah hari kerja = ubah jadwal, bukan izin.
-            $override  = LeaveRequest::scheduleOverrideFor($user->id, today());
+            $override = LeaveRequest::scheduleOverrideFor($user->id, today());
             $startTime = $override?->start_time ?? $todayDay->clock_in_time;
 
             $scheduled = today()->setTimeFromTimeString($startTime);
@@ -77,16 +77,17 @@ class AttendanceController extends Controller
         }
 
         Attendance::create([
-            'user_id'             => $user->id,
-            'branch_id'           => $branch->id,
-            'work_date'           => today(),
-            'clock_in_at'         => now(),
-            'clock_in_lat'        => $lat,
-            'clock_in_lng'        => $lng,
+            'user_id' => $user->id,
+            'branch_id' => $branch->id,
+            'work_date' => today(),
+            'clock_in_at' => now(),
+            'clock_in_lat' => $lat,
+            'clock_in_lng' => $lng,
             'clock_in_distance_m' => $distance,
-            'clock_in_photo'      => $this->storePhoto($photo, $user->id, 'in'),
-            'late_minutes'        => $late,
-            'is_off_day'          => $isOffDay,
+            'clock_in_accuracy_m' => $accuracy,
+            'clock_in_photo' => $this->storePhoto($photo, $user->id, 'in'),
+            'late_minutes' => $late,
+            'is_off_day' => $isOffDay,
         ]);
 
         return back()->with('ok', "Absen masuk di {$branch->name} tercatat ".now()->format('H:i').'.');
@@ -95,7 +96,7 @@ class AttendanceController extends Controller
     public function clockOut(Request $request)
     {
         $user = $request->user();
-        [$lat, $lng, $photo] = $this->validateAbsen($request);
+        [$lat, $lng, $accuracy, $photo] = $this->validateAbsen($request);
 
         $attendance = Attendance::with('branch')
             ->where('user_id', $user->id)
@@ -124,12 +125,13 @@ class AttendanceController extends Controller
         }
 
         $attendance->update([
-            'branch_id'            => $attendance->branch_id ?? $branch->id,
-            'clock_out_at'         => now(),
-            'clock_out_lat'        => $lat,
-            'clock_out_lng'        => $lng,
+            'branch_id' => $attendance->branch_id ?? $branch->id,
+            'clock_out_at' => now(),
+            'clock_out_lat' => $lat,
+            'clock_out_lng' => $lng,
             'clock_out_distance_m' => $distance,
-            'clock_out_photo'      => $this->storePhoto($photo, $user->id, 'out'),
+            'clock_out_accuracy_m' => $accuracy,
+            'clock_out_photo' => $this->storePhoto($photo, $user->id, 'out'),
         ]);
 
         return back()->with('ok', "Absen pulang dari {$branch->name} tercatat ".now()->format('H:i').'.');
@@ -143,11 +145,11 @@ class AttendanceController extends Controller
         abort_unless($attendance->user_id === $request->user()->id, 403);
 
         $data = $request->validate([
-            'type'  => ['required', 'in:in,out'],
+            'type' => ['required', 'in:in,out'],
             'photo' => ['required', 'string', 'starts_with:data:image/jpeg;base64,'],
         ]);
 
-        $flag  = $data['type'] === 'in' ? 'retake_in_requested' : 'retake_out_requested';
+        $flag = $data['type'] === 'in' ? 'retake_in_requested' : 'retake_out_requested';
         $field = $data['type'] === 'in' ? 'clock_in_photo' : 'clock_out_photo';
         $other = $data['type'] === 'in' ? 'retake_out_requested' : 'retake_in_requested';
 
@@ -162,8 +164,8 @@ class AttendanceController extends Controller
         $stillPending = (bool) $attendance->{$other};
 
         $attendance->update([
-            $field          => $path,
-            $flag           => false,
+            $field => $path,
+            $flag => false,
             'retake_reason' => $stillPending ? $attendance->retake_reason : null,
         ]);
 
@@ -173,12 +175,15 @@ class AttendanceController extends Controller
     protected function validateAbsen(Request $request): array
     {
         $data = $request->validate([
-            'latitude'  => ['required', 'numeric', 'between:-90,90'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'photo'     => ['required', 'string', 'starts_with:data:image/jpeg;base64,'],
+            'accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'photo' => ['required', 'string', 'starts_with:data:image/jpeg;base64,'],
         ]);
 
-        return [(float) $data['latitude'], (float) $data['longitude'], $data['photo']];
+        $accuracy = isset($data['accuracy']) ? (int) round((float) $data['accuracy']) : null;
+
+        return [(float) $data['latitude'], (float) $data['longitude'], $accuracy, $data['photo']];
     }
 
     /**
@@ -212,16 +217,15 @@ class AttendanceController extends Controller
         }
 
         $measured = $branches
-            ->filter(fn (Branch $branch) =>
-                $branch->latitude !== null
+            ->filter(fn (Branch $branch) => $branch->latitude !== null
                 && $branch->longitude !== null
                 && (int) $branch->geofence_radius_m > 0
             )
             ->map(function (Branch $branch) use ($lat, $lng) {
                 return [
-                    'branch'   => $branch,
+                    'branch' => $branch,
                     'distance' => $branch->distanceToMeters($lat, $lng),
-                    'radius'   => (int) $branch->geofence_radius_m,
+                    'radius' => (int) $branch->geofence_radius_m,
                 ];
             })
             ->filter(fn (array $item) => $item['distance'] !== null)

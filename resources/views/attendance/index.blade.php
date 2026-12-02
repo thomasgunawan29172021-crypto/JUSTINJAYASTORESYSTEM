@@ -99,6 +99,7 @@
                     @csrf
                     <input type="hidden" name="latitude"  id="inp-lat">
                     <input type="hidden" name="longitude" id="inp-lng">
+                    <input type="hidden" name="accuracy"  id="inp-accuracy">
                     <input type="hidden" name="photo"     id="inp-photo">
 
                     {{-- -scale-x-100 = preview di-mirror kayak ngaca (standar aplikasi kamera).
@@ -181,6 +182,7 @@
                 const btnGo    = document.getElementById('btn-submit');
                 const inpLat   = document.getElementById('inp-lat');
                 const inpLng   = document.getElementById('inp-lng');
+                const inpAccuracy = document.getElementById('inp-accuracy');
                 const inpPhoto = document.getElementById('inp-photo');
                 const locStat  = document.getElementById('loc-status');
                 const camStat  = document.getElementById('cam-status');
@@ -227,6 +229,7 @@
                         (pos) => {
                             inpLat.value = pos.coords.latitude;
                             inpLng.value = pos.coords.longitude;
+                            inpAccuracy.value = Math.round(pos.coords.accuracy);
                             locStat.textContent = '📍 Lokasi didapat (akurasi ±' + Math.round(pos.coords.accuracy) + ' m): '
                                 + pos.coords.latitude.toFixed(5) + ', ' + pos.coords.longitude.toFixed(5);
                             locOk = true; refresh();

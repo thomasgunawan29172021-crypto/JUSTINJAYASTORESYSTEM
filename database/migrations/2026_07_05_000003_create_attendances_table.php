@@ -17,7 +17,7 @@ return new class extends Migration
             $table->decimal('clock_in_lat', 10, 7)->nullable();
             $table->decimal('clock_in_lng', 10, 7)->nullable();
             $table->unsignedInteger('clock_in_distance_m')->nullable(); // jarak dari cabang saat absen
-            $table->string('clock_in_photo')->nullable();               // nullable: foto dihapus setelah 45 hari, record tetap
+            $table->string('clock_in_photo')->nullable();               // nullable: bukti dihapus sesuai kebijakan retensi, record tetap
 
             $table->unsignedSmallInteger('late_minutes')->default(0);   // menit MENTAH lewat jadwal; toleransi 5 mnt dihitung di model
 

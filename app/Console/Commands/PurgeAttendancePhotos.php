@@ -10,12 +10,22 @@ class PurgeAttendancePhotos extends Command
 {
     protected $signature = 'attendance:purge-photos';
 
-    protected $description = 'Hapus foto selfie absen > 45 hari (kebijakan retensi Thomas). Record absennya TETAP disimpan.';
+    protected $description = 'Hapus bukti foto dan GPS absen > 60 hari. Jam, status, dan record absensi tetap disimpan.';
 
     public function handle(): int
     {
-        $olds = Attendance::whereDate('work_date', '<', today()->subDays(45))
-            ->where(fn ($q) => $q->whereNotNull('clock_in_photo')->orWhereNotNull('clock_out_photo'))
+        $evidenceColumns = [
+            'clock_in_photo', 'clock_out_photo',
+            'clock_in_lat', 'clock_in_lng', 'clock_in_distance_m', 'clock_in_accuracy_m',
+            'clock_out_lat', 'clock_out_lng', 'clock_out_distance_m', 'clock_out_accuracy_m',
+        ];
+
+        $olds = Attendance::whereDate('work_date', '<', today()->subDays(60))
+            ->where(function ($query) use ($evidenceColumns) {
+                foreach ($evidenceColumns as $column) {
+                    $query->orWhereNotNull($column);
+                }
+            })
             ->get();
 
         foreach ($olds as $a) {
@@ -24,10 +34,10 @@ class PurgeAttendancePhotos extends Command
                     Storage::disk(config('filesystems.default'))->delete($a->{$col});
                 }
             }
-            $a->update(['clock_in_photo' => null, 'clock_out_photo' => null]);
+            $a->update(array_fill_keys($evidenceColumns, null));
         }
 
-        $this->info("Foto dibersihkan dari {$olds->count()} record.");
+        $this->info("Bukti foto dan GPS dibersihkan dari {$olds->count()} record; jam dan status tetap disimpan.");
 
         return self::SUCCESS;
     }

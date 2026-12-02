@@ -85,6 +85,10 @@
                     @endif
                 </div>
 
+                @if($att)
+                    @include('attendance.partials.location-evidence', ['attendance' => $att])
+                @endif
+
                 {{-- Baris 3 (khusus CEO/Kepala Toko): foto, minta ulang, koreksi --}}
                 @unless($self)
                     @if($att)

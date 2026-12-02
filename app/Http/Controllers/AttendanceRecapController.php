@@ -112,7 +112,7 @@ class AttendanceRecapController extends Controller
                 ->map(fn ($d) => Carbon::parse($d)->toDateString())
                 ->all(),
 
-            'attendances' => Attendance::with('corrections')
+            'attendances' => Attendance::with(['corrections', 'branch'])
                 ->whereIn('user_id', $ids)
                 ->whereBetween('work_date', [$start->toDateString(), $end->toDateString()])
                 ->get()
