@@ -258,6 +258,120 @@ class PayrollSystemTest extends TestCase
         ]);
     }
 
+    public function test_account_rename_syncs_current_payroll_identity_and_survives_reenrollment(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'akun 1', 'email' => 'akun1@example.test']);
+        $this->actingAs($ceo);
+        $this->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+
+        $employee = PayrollEmployee::where('user_id', $staff->id)->firstOrFail();
+        $currentEntry = PayrollEntry::where('payroll_employee_id', $employee->id)->firstOrFail();
+        $past = app(ManualPayrollService::class)->period('2026-10', $ceo);
+        $pastEntry = app(ManualPayrollService::class)->ensureEntry($employee, $past, $ceo);
+
+        $this->put(route('users.update', $staff), $this->userPayload($staff, [
+            'name' => 'Jane',
+            'email' => 'jane@example.test',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('Jane', $employee->fresh()->display_name);
+        $this->assertDatabaseHas('payroll_entries', [
+            'id' => $currentEntry->id,
+            'account_name' => 'Jane',
+            'payroll_name' => 'Jane',
+            'account_uuid' => $staff->payroll_uuid,
+        ]);
+        $this->assertDatabaseHas('payroll_entries', [
+            'id' => $pastEntry->id,
+            'account_name' => 'akun 1',
+            'payroll_name' => 'akun 1',
+        ]);
+        $this->get(route('payroll.index'))->assertOk()->assertSee('Akun: Jane');
+
+        $this->delete(route('payroll.employees.remove', $employee))->assertSessionHasNoErrors();
+        $this->post(route('payroll.employees.add'), ['user_id' => $staff->id])->assertSessionHasNoErrors();
+        $this->assertSame('Jane', $currentEntry->fresh()->account_name);
+        $this->assertSame('Jane', $currentEntry->fresh()->payroll_name);
+        $this->assertTrue($currentEntry->fresh()->is_included);
+        $this->assertDatabaseHas('payroll_audits', [
+            'event' => 'entry.account_identity_synced',
+            'period' => '2026-11',
+            'payroll_employee_id' => $employee->id,
+        ]);
+    }
+
+    public function test_account_rename_preserves_custom_print_name_across_finish_and_reenrollment(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'akun 1']);
+        $this->actingAs($ceo);
+        $this->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+
+        $employee = PayrollEmployee::where('user_id', $staff->id)->firstOrFail();
+        $entry = PayrollEntry::where('payroll_employee_id', $employee->id)->firstOrFail();
+        $this->putJson(route('payroll.entries.update', $entry), $this->entryPayload([
+            'payroll_name' => 'Jane Amelia (Nama Cetak)',
+            'base_salary' => 2_500_000,
+        ]))->assertOk();
+
+        $this->put(route('users.update', $staff), $this->userPayload($staff, [
+            'name' => 'Jane',
+            'email' => 'jane-custom@example.test',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('Jane Amelia (Nama Cetak)', $employee->fresh()->display_name);
+        $this->assertSame('Jane Amelia (Nama Cetak)', $entry->fresh()->payroll_name);
+        $this->assertSame('Jane', $entry->fresh()->account_name);
+
+        $this->delete(route('payroll.employees.remove', $employee))->assertSessionHasNoErrors();
+        $this->post(route('payroll.employees.add'), ['user_id' => $staff->id])->assertSessionHasNoErrors();
+        $this->assertSame('Jane Amelia (Nama Cetak)', $entry->fresh()->payroll_name);
+
+        $this->post(route('payroll.finish'))->assertRedirect();
+        $nextEntry = PayrollEntry::where('payroll_employee_id', $employee->id)
+            ->whereHas('payrollPeriod', fn ($query) => $query->where('period', '2026-12'))
+            ->firstOrFail();
+        $this->assertSame('Jane', $nextEntry->account_name);
+        $this->assertSame('Jane Amelia (Nama Cetak)', $nextEntry->payroll_name);
+        $this->assertDatabaseHas('payroll_publications', [
+            'period' => '2026-11',
+            'user_id' => $staff->id,
+            'employee_name' => 'Jane Amelia (Nama Cetak)',
+        ]);
+    }
+
+    public function test_payroll_page_self_heals_identity_that_was_stale_before_the_fix(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'akun 1']);
+        $this->actingAs($ceo);
+        $this->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+
+        $employee = PayrollEmployee::where('user_id', $staff->id)->firstOrFail();
+        $entry = PayrollEntry::where('payroll_employee_id', $employee->id)->firstOrFail();
+
+        // Simulasikan data server lama: nama akun berubah sebelum sinkronisasi payroll tersedia.
+        $staff->update(['name' => 'John Doe']);
+        $this->assertSame('akun 1', $employee->fresh()->display_name);
+        $this->assertSame('akun 1', $entry->fresh()->account_name);
+
+        $this->get(route('payroll.index'))
+            ->assertOk()
+            ->assertSee('John Doe')
+            ->assertSee('Role: Frontliner')
+            ->assertSee('Akun: John Doe');
+
+        $this->assertSame('John Doe', $employee->fresh()->display_name);
+        $this->assertSame('John Doe', $entry->fresh()->account_name);
+        $this->assertSame('John Doe', $entry->fresh()->payroll_name);
+        $this->assertDatabaseHas('payroll_audits', [
+            'event' => 'entry.account_identity_synced',
+            'period' => '2026-11',
+            'payroll_employee_id' => $employee->id,
+        ]);
+    }
+
     public function test_account_soft_delete_restore_and_strict_hard_delete_are_audited(): void
     {
         $ceo = $this->user('ceo', ['password' => 'password']);
@@ -340,6 +454,20 @@ class PayrollSystemTest extends TestCase
             'routine_installment' => 0,
             'deduction_labels' => [],
             'deduction_amounts' => [],
+        ];
+    }
+
+    private function userPayload(User $user, array $overrides = []): array
+    {
+        return $overrides + [
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'role' => $user->role->value,
+            'branch_id' => $user->branch_id,
+            'branch_ids' => [$user->branch_id],
+            'base_salary' => $user->base_salary,
+            'is_active' => '1',
         ];
     }
 }

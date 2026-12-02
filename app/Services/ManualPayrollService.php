@@ -9,6 +9,7 @@ use App\Models\PayrollPeriod;
 use App\Models\PayrollSetting;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class ManualPayrollService
 {
@@ -102,11 +103,88 @@ class ManualPayrollService
             'updated_by' => $actor->id,
         ]);
 
+        if ($user && $period->period === PayrollSetting::query()->value('current_period')) {
+            $this->syncEntryIdentity($entry, $user, $actor);
+        }
+
         if (! $entry->is_included) {
             $entry->update(['is_included' => true, 'updated_by' => $actor->id]);
         }
 
         return $entry;
+    }
+
+    public function syncEntryIdentity(
+        PayrollEntry $entry,
+        User $user,
+        User $actor,
+        ?string $previousAccountName = null,
+    ): bool {
+        $entry->loadMissing(['payrollPeriod', 'payrollEmployee']);
+        $employee = $entry->payrollEmployee;
+        $oldAccountName = $entry->account_name;
+        $defaultNames = collect([$oldAccountName, $previousAccountName])
+            ->filter(fn ($name) => filled($name))
+            ->unique()
+            ->all();
+
+        $entryUpdates = array_filter([
+            'user_id' => (int) $entry->user_id !== (int) $user->id ? $user->id : null,
+            'account_uuid' => $entry->account_uuid !== $user->payroll_uuid ? $user->payroll_uuid : null,
+            'account_name' => $oldAccountName !== $user->name ? $user->name : null,
+            'payroll_name' => in_array($entry->payroll_name, $defaultNames, true)
+                && $entry->payroll_name !== $user->name ? $user->name : null,
+        ], fn ($value) => $value !== null);
+
+        $employeeUpdates = [];
+        if ($employee) {
+            if ($employee->account_uuid !== $user->payroll_uuid) {
+                $employeeUpdates['account_uuid'] = $user->payroll_uuid;
+            }
+            if (in_array($employee->display_name, $defaultNames, true)
+                && $employee->display_name !== $user->name) {
+                $employeeUpdates['display_name'] = $user->name;
+            }
+        }
+
+        if ($entryUpdates === [] && $employeeUpdates === []) {
+            return false;
+        }
+
+        $before = [
+            'entry' => $entry->toArray(),
+            'profile' => $employee?->toArray(),
+        ];
+
+        DB::transaction(function () use ($entry, $employee, $entryUpdates, $employeeUpdates, $actor) {
+            if ($employee && $employeeUpdates !== []) {
+                $employee->update($employeeUpdates + ['updated_by' => $actor->id]);
+            }
+            if ($entryUpdates !== []) {
+                $entry->update($entryUpdates + ['updated_by' => $actor->id]);
+            }
+            $entry->payrollPeriod->update([
+                'is_dirty' => true,
+                'updated_by' => $actor->id,
+            ]);
+        });
+
+        $this->audit->record(
+            $actor,
+            'entry.account_identity_synced',
+            $entry->payrollPeriod->period,
+            $employee,
+            $before,
+            [
+                'entry' => $entry->fresh()->toArray(),
+                'profile' => $employee?->fresh()->toArray(),
+            ],
+            ['source' => $previousAccountName !== null ? 'user_management' : 'payroll_self_heal'],
+            PayrollEntry::class,
+            $entry->id,
+        );
+
+        return true;
     }
 
     public function markDirty(PayrollPeriod $period, User $actor): void

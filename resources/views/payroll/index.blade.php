@@ -180,7 +180,11 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
                     <div class="flex items-center gap-3">
                         <span class="grid h-8 w-8 place-items-center rounded-full bg-emerald-700 text-xs font-extrabold text-white">{{ $number + 1 }}</span>
-                        <div><h2 class="font-extrabold text-slate-900" data-payroll-card-name>{{ $entry->payroll_name }}</h2><p class="text-xs text-slate-500">Akun: {{ $entry->account_name }} · UUID {{ Str::limit($entry->account_uuid, 13) }}</p></div>
+                        <div>
+                            <h2 class="font-extrabold text-slate-900" data-payroll-card-name>{{ $entry->payroll_name }}</h2>
+                            <p class="text-xs font-semibold text-slate-600">Role: {{ $employee->user?->role?->label() ?? 'Tidak tersedia' }}</p>
+                            <p class="text-xs text-slate-500">Akun: {{ $employee->user?->name ?? $entry->account_name }} · UUID {{ Str::limit($employee->user?->payroll_uuid ?? $entry->account_uuid, 13) }}</p>
+                        </div>
                     </div>
                     <div class="flex items-center gap-3">
                         <a href="{{ route('payroll.entries.print', $entry) }}" target="_blank" rel="noopener" class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 transition hover:bg-sky-100">Cetak nota</a>

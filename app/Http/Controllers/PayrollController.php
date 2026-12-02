@@ -296,15 +296,18 @@ class PayrollController extends Controller
         $entry->load(['payrollPeriod', 'payrollEmployee.debts', 'payrollEmployee.debtPayments']);
         abort_unless($entry->is_included, 404);
         $period = $entry->payrollPeriod;
-        $rows = collect([[
-            'entry' => $entry,
-            'calculation' => $calculator->calculate($entry, $period),
-        ]]);
+        $calculation = $calculator->calculate($entry, $period);
 
-        return view('payroll.print', [
-            'period' => $period,
-            'rows' => $rows,
-            'type' => 'slips',
+        return view('my-salary.print', [
+            'payload' => [
+                'store_name' => $period->store_name,
+                'entry' => $entry->toArray(),
+                'calculation' => $calculation,
+            ],
+            'periodValue' => $period->period,
+            'employeeName' => $entry->payroll_name,
+            'documentDate' => now(),
+            'documentStatus' => 'Pratinjau CEO',
         ]);
     }
 

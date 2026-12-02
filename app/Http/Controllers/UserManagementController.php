@@ -10,6 +10,7 @@ use App\Models\PayrollPeriod;
 use App\Models\PayrollSetting;
 use App\Models\User;
 use App\Models\UserDeletionAudit;
+use App\Services\ManualPayrollService;
 use App\Services\PayrollAuditService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -108,6 +109,7 @@ class UserManagementController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $previousName = $user->name;
         $previousBaseSalary = (int) $user->base_salary;
         $selectedBranchIds = $this->requestedBranchIds($request);
 
@@ -167,7 +169,9 @@ class UserManagementController extends Controller
             $user->branches()->sync($branchIds);
         });
 
-        $this->syncCurrentPayrollSalary($request, $user->fresh(), $previousBaseSalary);
+        $freshUser = $user->fresh();
+        $this->syncCurrentPayrollIdentity($request, $freshUser, $previousName);
+        $this->syncCurrentPayrollSalary($request, $freshUser, $previousBaseSalary);
 
         return redirect()->route('users.index')->with('ok', "Akun {$user->name} diperbarui.");
     }
@@ -348,6 +352,33 @@ class UserManagementController extends Controller
             PayrollEntry::class,
             $entry->id,
         );
+    }
+
+    private function syncCurrentPayrollIdentity(Request $request, User $user, string $previousName): void
+    {
+        if ($user->name === $previousName
+            || ! Schema::hasTable('payroll_settings')
+            || ! Schema::hasTable('payroll_entries')) {
+            return;
+        }
+
+        $settings = PayrollSetting::first();
+        $employee = PayrollEmployee::where('user_id', $user->id)->first();
+        $period = $settings ? PayrollPeriod::where('period', $settings->current_period)->first() : null;
+        $entry = $employee && $period
+            ? PayrollEntry::where('payroll_employee_id', $employee->id)
+                ->where('payroll_period_id', $period->id)
+                ->first()
+            : null;
+
+        if ($entry) {
+            app(ManualPayrollService::class)->syncEntryIdentity(
+                $entry,
+                $user,
+                $request->user(),
+                $previousName,
+            );
+        }
     }
 
     /** @return array<int> ID cabang absensi dari checkbox form. */

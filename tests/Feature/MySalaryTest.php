@@ -47,7 +47,11 @@ class MySalaryTest extends TestCase
             'other' => 300_000,
         ]))->assertOk();
         $this->actingAs($ceo)->get(route('payroll.entries.print', $alvinEntry))
-            ->assertOk()->assertSee('Alvin Bernafi');
+            ->assertOk()
+            ->assertSee('Alvin Bernafi')
+            ->assertSee('SLIP GAJI')
+            ->assertSee('Pratinjau CEO')
+            ->assertDontSee('DAFTAR NOTA GAJI KARYAWAN');
 
         $this->actingAs($alvin)->get(route('my-salary.index'))
             ->assertOk()->assertSee('Belum ada slip gaji');
@@ -64,13 +68,50 @@ class MySalaryTest extends TestCase
         $this->actingAs($alvin)->get(route('dashboard'))
             ->assertOk()->assertSee('Rincian gaji November 2026 sudah diterbitkan');
         $this->actingAs($alvin)->get(route('my-salary.index'))
-            ->assertOk()->assertSee('Alvin Bernafi')->assertDontSee('Mila');
+            ->assertOk()
+            ->assertSee('Alvin Bernafi')
+            ->assertSee('data-salary-toggle-all', false)
+            ->assertSee('Rp ••••••••', false)
+            ->assertDontSee('Mila');
         $this->actingAs($alvin)->get(route('my-salary.show', $milaPublication))->assertForbidden();
         $this->actingAs($alvin)->get(route('my-salary.show', $alvinPublication))
-            ->assertOk()->assertSee('Gaji pokok')->assertSee('Rp 2.500.000');
+            ->assertOk()
+            ->assertSee('Gaji pokok')
+            ->assertSee('data-salary-toggle', false)
+            ->assertSee('data-salary-toggle-net', false)
+            ->assertSee('data-salary-net', false)
+            ->assertSee('data-salary-real="Rp 2.500.000"', false)
+            ->assertSee('Rp ••••••••', false);
         $this->actingAs($alvin)->get(route('my-salary.print', $alvinPublication))
             ->assertOk()->assertSee('Cetak / Simpan PDF');
         $this->assertNotNull(PayrollPublicationNotification::where('user_id', $alvin->id)->firstOrFail()->read_at);
+    }
+
+    public function test_salary_history_defaults_to_newest_and_can_be_sorted_oldest_first(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['name' => 'Jane', 'base_salary' => 3_000_000]);
+
+        $this->actingAs($ceo)
+            ->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])
+            ->assertSessionHasNoErrors();
+        $this->post(route('payroll.finish'))->assertRedirect();
+
+        $newest = PayrollPublication::where('user_id', $staff->id)->firstOrFail();
+        $oldest = $newest->replicate();
+        $oldest->period = '2026-10';
+        $oldest->published_at = Carbon::parse('2026-11-01 08:00:00');
+        $oldest->save();
+
+        $this->actingAs($staff)->get(route('my-salary.index'))
+            ->assertOk()
+            ->assertSee('value="newest" selected', false)
+            ->assertSeeInOrder(['November 2026', 'Oktober 2026']);
+
+        $this->get(route('my-salary.index', ['sort' => 'oldest']))
+            ->assertOk()
+            ->assertSee('value="oldest" selected', false)
+            ->assertSeeInOrder(['Oktober 2026', 'November 2026']);
     }
 
     public function test_old_period_changes_remain_draft_until_ceo_publishes_revision(): void

@@ -7,15 +7,20 @@ use App\Models\PayrollPublicationNotification;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class MySalaryController extends Controller
 {
     public function index(Request $request)
     {
         $user = $request->user();
+        $sort = $request->validate([
+            'sort' => ['nullable', Rule::in(['newest', 'oldest'])],
+        ])['sort'] ?? 'newest';
         $publications = $this->ownedPublications($user)
-            ->orderByDesc('period')
-            ->paginate(12);
+            ->orderBy('period', $sort === 'oldest' ? 'asc' : 'desc')
+            ->paginate(12)
+            ->withQueryString();
         $expectedPeriod = now()->subMonthNoOverflow()->format('Y-m');
         $expectedPublished = $this->ownedPublications($user)
             ->where('period', $expectedPeriod)
@@ -29,6 +34,7 @@ class MySalaryController extends Controller
             'expectedPeriod',
             'expectedPublished',
             'unreadCount',
+            'sort',
         ));
     }
 
