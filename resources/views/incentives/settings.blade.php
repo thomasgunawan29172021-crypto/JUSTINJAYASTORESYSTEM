@@ -86,7 +86,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('tier-form'), type = document.getElementById('tier-type'), target = document.getElementById('target-label'), rewardLabel = document.getElementById('reward-label'), targetInput = form.querySelector('[data-tier-money]'), reward = document.getElementById('reward-value');
     const thousands = input => { const digits = input.value.replace(/\D/g, ''); input.value = digits ? Number(digits).toLocaleString('id-ID') : ''; };
-    const sync = () => { target.textContent = type.value === 'fl' ? 'Target keuntungan' : (type.value === 'brand' ? 'Target penjualan' : 'Target orang'); rewardLabel.textContent = type.value === 'social' ? 'Insentif per orang' : 'Insentif (%)'; reward.inputMode = type.value === 'social' ? 'numeric' : 'decimal'; if (type.value === 'social') thousands(reward); };
+    const sync = () => { target.textContent = type.value === 'social' ? 'Target orang' : 'Target keuntungan'; rewardLabel.textContent = type.value === 'social' ? 'Insentif per orang' : 'Insentif (%)'; reward.inputMode = type.value === 'social' ? 'numeric' : 'decimal'; if (type.value === 'social') thousands(reward); };
     targetInput.addEventListener('input', () => thousands(targetInput));
     reward.addEventListener('input', () => { if (type.value === 'social') thousands(reward); });
     type.addEventListener('change', sync);

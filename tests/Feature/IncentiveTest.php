@@ -86,7 +86,7 @@ class IncentiveTest extends TestCase
             'effective_from' => now()->addMonthNoOverflow()->startOfMonth(),
             'min_target' => 500000, 'reward_value' => 20,
         ]);
-        IncentiveTier::create(['branch_id' => $this->branch->id, 'currency' => 'IDR', 'type' => 'brand', 'min_target' => 3000000, 'reward_value' => 1]);
+        IncentiveTier::create(['branch_id' => $this->branch->id, 'currency' => 'IDR', 'type' => 'brand', 'min_target' => 500000, 'reward_value' => 1]);
         IncentiveTier::create(['branch_id' => $this->branch->id, 'currency' => 'IDR', 'type' => 'social', 'min_target' => 1, 'reward_value' => 1000]);
 
         $rows = app(IncentiveCalculatorService::class)->calculate(today()->format('Y-m'));
@@ -95,8 +95,8 @@ class IncentiveTest extends TestCase
         $social = $rows->firstWhere('type', 'social');
         $this->assertEquals(750000, $fl['metric']);
         $this->assertEquals(75000, $fl['incentive']);
-        $this->assertEquals(3000000, $brand['metric']);
-        $this->assertEquals(30000, $brand['incentive']);
+        $this->assertEquals(750000, $brand['metric']);
+        $this->assertEquals(7500, $brand['incentive']);
         $this->assertEquals(1, $social['metric']);
         $this->assertEquals(1000, $social['incentive']);
 
@@ -117,6 +117,50 @@ class IncentiveTest extends TestCase
         $submission = IncentiveSubmission::firstOrFail();
         $this->get(route('incentives.edit', $submission))->assertForbidden();
         $this->actingAs($this->ceo)->get(route('incentives.edit', $submission))->assertOk();
+    }
+
+    public function test_brand_metric_uses_profit_instead_of_sales_turnover(): void
+    {
+        $submission = IncentiveSubmission::create([
+            'invoice_number' => 'INV-BRAND-PROFIT-REGRESSION',
+            'branch_id' => $this->branch->id,
+            'transaction_date' => today(),
+            'currency' => 'IDR',
+            'submitted_by' => $this->partner->id,
+            'approval_status' => 'approved',
+            'payment_status' => 'paid',
+            'total_capital' => 80000000,
+            'total_sales' => 82149000,
+            'total_profit' => 2149000,
+        ]);
+        $submission->participants()->create([
+            'user_id' => $this->partner->id,
+            'incentive_type' => 'brand',
+            'share_percent' => 100,
+        ]);
+        IncentiveTier::create([
+            'branch_id' => $this->branch->id,
+            'currency' => 'IDR',
+            'type' => 'brand',
+            'min_target' => 2000000,
+            'reward_value' => 3.75,
+        ]);
+
+        $brand = app(IncentiveCalculatorService::class)
+            ->calculate(today()->format('Y-m'))
+            ->firstWhere('type', 'brand');
+
+        $this->assertEquals(2149000, $brand['metric']);
+        $this->assertEquals(80587.5, $brand['incentive']);
+        $this->assertNotEquals(82149000, $brand['metric']);
+
+        $this->actingAs($this->ceo)
+            ->get(route('incentives.index', ['period' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertViewHas('summary', fn ($summary) => (float) $summary->firstWhere('type', 'brand')['metric'] === 2149000.0)
+            ->assertSee('Capaian keuntungan')
+            ->assertSee('Rp 2.149.000')
+            ->assertSee('Rp 80.588');
     }
 
     public function test_promotor_type_is_automatic_for_staff_and_non_promotor_is_rejected(): void

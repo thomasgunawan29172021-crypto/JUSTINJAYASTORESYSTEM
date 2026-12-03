@@ -57,8 +57,10 @@ class IncentiveCalculatorService
                     continue;
                 }
                 $key = implode(':', [$participant->user_id, $submission->branch_id, $submission->currency, $participant->incentive_type]);
-                $metric = ($participant->incentive_type === 'fl' ? (float) $submission->total_profit : (float) $submission->total_sales)
-                    * (float) $participant->share_percent / 100;
+                // Target Promotor FL dan Promotor Brand sama-sama berbasis keuntungan,
+                // bukan omzet. Porsi kerja sama tetap diterapkan setelah keuntungan
+                // transaksi dihitung (harga jual - modal).
+                $metric = (float) $submission->total_profit * (float) $participant->share_percent / 100;
                 $row = $groups->get($key, $this->blankRow($participant->user, $submission, $participant->incentive_type));
                 $row['metric'] += $metric;
                 $row['transactions']++;
