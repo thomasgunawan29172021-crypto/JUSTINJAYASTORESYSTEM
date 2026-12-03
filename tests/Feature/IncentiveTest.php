@@ -8,6 +8,7 @@ use App\Models\IncentiveTier;
 use App\Models\User;
 use App\Services\IncentiveCalculatorService;
 use App\Services\IncentiveMotivationService;
+use App\Services\IncentivePerformanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -415,6 +416,145 @@ class IncentiveTest extends TestCase
         $this->get(route('incentives.index'))->assertOk();
         $this->get(route('incentives.settings'))->assertOk()->assertSee('Pengaturan target insentif');
         $this->get(route('incentives.edit', $submission))->assertOk()->assertSee('Edit pengajuan');
+    }
+
+    public function test_ceo_can_audit_promoter_performance_and_export_filtered_excel(): void
+    {
+        $this->partner->update(['name' => 'Selfi Audit', 'email' => 'selfi.audit@example.test']);
+        IncentiveTier::create([
+            'branch_id' => $this->branch->id,
+            'currency' => 'IDR',
+            'type' => 'brand',
+            'label' => 'Bintang Audit',
+            'min_target' => 1000000,
+            'reward_value' => 3.75,
+        ]);
+
+        $paid = IncentiveSubmission::create([
+            'invoice_number' => 'INV-AUDIT-PAID',
+            'branch_id' => $this->branch->id,
+            'transaction_date' => today(),
+            'currency' => 'IDR',
+            'submitted_by' => $this->partner->id,
+            'approval_status' => 'approved',
+            'payment_status' => 'paid',
+            'total_capital' => 8000000,
+            'total_sales' => 10000000,
+            'total_profit' => 2000000,
+        ]);
+        $paid->participants()->create([
+            'user_id' => $this->partner->id,
+            'incentive_type' => 'brand',
+            'share_percent' => 100,
+        ]);
+
+        foreach ([
+            ['invoice' => 'INV-AUDIT-PENDING', 'approval' => 'pending', 'payment' => 'unpaid'],
+            ['invoice' => 'INV-AUDIT-UNPAID', 'approval' => 'approved', 'payment' => 'unpaid'],
+        ] as $state) {
+            $submission = IncentiveSubmission::create([
+                'invoice_number' => $state['invoice'],
+                'branch_id' => $this->branch->id,
+                'transaction_date' => today(),
+                'currency' => 'IDR',
+                'submitted_by' => $this->partner->id,
+                'approval_status' => $state['approval'],
+                'payment_status' => $state['payment'],
+                'total_capital' => 4000000,
+                'total_sales' => 5000000,
+                'total_profit' => 1000000,
+            ]);
+            $submission->participants()->create([
+                'user_id' => $this->partner->id,
+                'incentive_type' => 'brand',
+                'share_percent' => 100,
+            ]);
+        }
+
+        $filters = [
+            'period' => today()->format('Y-m'),
+            'q' => 'Selfi',
+            'type' => 'brand',
+            'target_status' => 'reached',
+        ];
+        $response = $this->actingAs($this->ceo)->get(route('incentives.performance', $filters));
+        $response->assertOk()
+            ->assertSee('Audit Performa Insentif')
+            ->assertSee('Selfi Audit')
+            ->assertSee('Rp 10.000.000')
+            ->assertSee('Rp 8.000.000')
+            ->assertSee('Rp 2.000.000')
+            ->assertSee('Rp 75.000')
+            ->assertSee('1 menunggu approval')
+            ->assertSee('1 approved belum lunas')
+            ->assertViewHas('rows', fn ($rows) => $rows->count() === 1
+                && $rows->first()['eligible_transactions'] === 1
+                && $rows->first()['total_transactions'] === 3
+                && (float) $rows->first()['profit'] === 2000000.0
+                && (float) $rows->first()['incentive'] === 75000.0);
+
+        $export = $this->get(route('incentives.performance.export', $filters));
+        $export->assertOk();
+        $this->assertStringContainsString('.xlsx', $export->headers->get('content-disposition'));
+        $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $export->headers->get('content-type'));
+        $this->assertStringStartsWith('PK', $export->getContent());
+
+        $this->actingAs($this->staff)
+            ->get(route('incentives.performance', $filters))
+            ->assertForbidden();
+        $this->get(route('incentives.performance.export', $filters))->assertForbidden();
+    }
+
+    public function test_performance_summary_never_combines_different_currencies(): void
+    {
+        $taiwan = Branch::create(['name' => 'Cabang Taiwan', 'code' => 'TPE-AUDIT']);
+        $taiwanPromoter = User::factory()->create([
+            'name' => 'Promotor Taiwan',
+            'role' => 'promotor',
+            'branch_id' => $taiwan->id,
+            'is_active' => true,
+            'promotor_type' => 'brand',
+        ]);
+
+        foreach ([
+            [$this->branch, $this->partner, 'IDR', 1000000, 10, 'INV-AUDIT-IDR'],
+            [$taiwan, $taiwanPromoter, 'NTD', 5000, 5, 'INV-AUDIT-NTD'],
+        ] as [$branch, $promoter, $currency, $profit, $rate, $invoice]) {
+            IncentiveTier::create([
+                'branch_id' => $branch->id,
+                'currency' => $currency,
+                'type' => 'brand',
+                'min_target' => 1,
+                'reward_value' => $rate,
+            ]);
+            $submission = IncentiveSubmission::create([
+                'invoice_number' => $invoice,
+                'branch_id' => $branch->id,
+                'transaction_date' => today(),
+                'currency' => $currency,
+                'submitted_by' => $promoter->id,
+                'approval_status' => 'approved',
+                'payment_status' => 'paid',
+                'total_capital' => 0,
+                'total_sales' => $profit,
+                'total_profit' => $profit,
+            ]);
+            $submission->participants()->create([
+                'user_id' => $promoter->id,
+                'incentive_type' => 'brand',
+                'share_percent' => 100,
+            ]);
+        }
+
+        $totals = app(IncentivePerformanceService::class)
+            ->report(today()->format('Y-m'))['summary']['currencies']
+            ->keyBy('currency');
+
+        $this->assertCount(2, $totals);
+        $this->assertSame(1000000.0, $totals['IDR']['profit']);
+        $this->assertSame(100000.0, $totals['IDR']['incentive']);
+        $this->assertSame(5000.0, $totals['NTD']['profit']);
+        $this->assertSame(250.0, $totals['NTD']['incentive']);
     }
 
     public function test_only_ceo_can_copy_incentive_configuration_between_periods(): void

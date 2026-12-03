@@ -110,6 +110,7 @@ class IncentiveCalculatorService
         $row['has_active_tier'] = (bool) $tier;
         $row['reward_value'] = $tier ? (float) $tier->reward_value : 0;
         $row['tier_label'] = $tier?->label;
+        $row['tier_target'] = $tier ? (float) $tier->min_target : null;
         $row['incentive'] = $row['type'] === 'social'
             ? $row['metric'] * $row['reward_value']
             : $row['metric'] * $row['reward_value'] / 100;
@@ -144,6 +145,7 @@ class IncentiveCalculatorService
             'has_active_tier' => false,
             'reward_value' => 0.0,
             'tier_label' => null,
+            'tier_target' => null,
             'incentive' => 0.0,
         ];
     }

@@ -12,9 +12,9 @@ use App\Http\Controllers\Crm\FollowUpController;
 use App\Http\Controllers\Crm\SalesController;
 use App\Http\Controllers\Crm\WaitingListController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\IncentiveController;
+use App\Http\Controllers\IncentivePerformanceController;
 use App\Http\Controllers\IncentiveSettingController;
 use App\Http\Controllers\LeaveApprovalController;
 use App\Http\Controllers\LeaveRequestController;
@@ -24,6 +24,7 @@ use App\Http\Controllers\Marketplace\MarketplaceDashboardController;
 use App\Http\Controllers\Marketplace\ProductController;
 use App\Http\Controllers\Marketplace\StoreController;
 use App\Http\Controllers\Marketplace\TaskController;
+use App\Http\Controllers\MySalaryController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PricingSettingController;
 use App\Http\Controllers\Service\DashboardController as ServiceDashboardController;
@@ -406,6 +407,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::patch('/incentives/{incentive}/payment', [IncentiveController::class, 'payment'])->name('incentives.payment');
 
     Route::middleware('ceo')->group(function () {
+        Route::get('/incentive-performance', [IncentivePerformanceController::class, 'index'])->name('incentives.performance');
+        Route::get('/incentive-performance/export', [IncentivePerformanceController::class, 'export'])->name('incentives.performance.export');
         Route::get('/incentives/{incentive}/edit', [IncentiveController::class, 'edit'])->name('incentives.edit');
         Route::put('/incentives/{incentive}', [IncentiveController::class, 'update'])->name('incentives.update');
         Route::patch('/incentives/{incentive}/decision', [IncentiveController::class, 'decide'])->name('incentives.decision');

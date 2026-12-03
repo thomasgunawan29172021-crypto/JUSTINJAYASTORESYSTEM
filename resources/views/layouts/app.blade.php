@@ -181,6 +181,7 @@
                 ['Gaji Saya', 'my-salary.index', true],
                 ['Gaji Karyawan', 'payroll.index', $isCeo],
                 ['Insentif', 'incentives.index', true],
+                ['Audit Insentif', 'incentives.performance', $isCeo],
                 ['Pengaturan Insentif', 'incentives.settings', $isCeo],
             ]],
             'pengaturan' => ['label' => 'Pengaturan', 'tiles' => [
@@ -238,6 +239,7 @@
             'payroll.index'                 => '💰',
             'my-salary.index'               => '🧾',
             'incentives.index'              => '🎯',
+            'incentives.performance'        => '🔎',
             'incentives.settings'           => '⚙️',
             'users.index'                   => '👥',
             'branches.index'                => '🏢',
