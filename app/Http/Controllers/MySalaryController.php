@@ -56,7 +56,7 @@ class MySalaryController extends Controller
 
     private function ownedPublications(User $user): Builder
     {
-        return PayrollPublication::query()->where(function (Builder $query) use ($user) {
+        return PayrollPublication::query()->whereNull('revoked_at')->where(function (Builder $query) use ($user) {
             $query->where('user_id', $user->id);
             if ($user->payroll_uuid) {
                 $query->orWhere('account_uuid', $user->payroll_uuid);
@@ -66,6 +66,7 @@ class MySalaryController extends Controller
 
     private function ensureOwned(PayrollPublication $publication, User $user): void
     {
+        abort_if($publication->revoked_at, 404, 'Slip gaji ini telah ditarik.');
         abort_unless(
             (int) $publication->user_id === (int) $user->id
                 || ($user->payroll_uuid && $publication->account_uuid === $user->payroll_uuid),

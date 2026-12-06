@@ -388,6 +388,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/employees/{employee}/payments', [PayrollController::class, 'addPayment'])->name('payments.add');
         Route::delete('/payments/{payment}', [PayrollController::class, 'deletePayment'])->name('payments.delete');
         Route::post('/finish', [PayrollController::class, 'finish'])->name('finish');
+        Route::post('/periods/{period}/reopen', [PayrollController::class, 'reopen'])->name('reopen');
         Route::get('/print', [PayrollController::class, 'print'])->name('print');
         Route::get('/backups', [PayrollController::class, 'backups'])->name('backups.index');
         Route::get('/backups/{backup}', [PayrollController::class, 'showBackup'])->name('backups.show');

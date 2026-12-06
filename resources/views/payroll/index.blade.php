@@ -117,6 +117,20 @@
         </form>
     @endif
 
+    @if($latestFinished)
+        <details class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+            <summary class="cursor-pointer text-sm font-bold">Urungkan finalisasi {{ \Illuminate\Support\Carbon::createFromFormat('Y-m', $latestFinished->period)->locale('id')->translatedFormat('F Y') }}</summary>
+            <p class="mt-2 text-sm">Slip dan notifikasi karyawan akan ditarik. Bulan ini kembali aktif; data gaji terakhir tetap tersimpan untuk diperbaiki dan diterbitkan lagi.</p>
+            <form method="POST" action="{{ route('payroll.reopen', $latestFinished) }}" class="mt-3 flex flex-col gap-3 sm:flex-row">
+                @csrf
+                <label class="flex-1 text-sm">Alasan pembatalan
+                    <textarea name="reason" required minlength="3" maxlength="1000" rows="2" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-900" placeholder="Contoh: Desember tidak sengaja diterbitkan"></textarea>
+                </label>
+                <button class="self-start rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white sm:self-end">Batalkan finalisasi</button>
+            </form>
+        </details>
+    @endif
+
     <div class="grid gap-4 lg:grid-cols-[1fr_auto]">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex flex-wrap items-end gap-3">
@@ -249,7 +263,7 @@
                     </div>
                 </form>
 
-                @if(!$isCurrent && ($period->finished_at || $period->last_backup_revision > 0))
+                @if(!$isCurrent && $period->finished_at)
                     <form method="POST" action="{{ route('payroll.entries.publish-revision', $entry) }}" class="mx-5 mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between" data-payroll-publish-form data-entry-form="payroll-entry-{{ $entry->id }}" data-confirm="Simpan perubahan lalu terbitkan revisi slip {{ $entry->payroll_name }}? Karyawan akan menerima notifikasi baru.">
                         @csrf
                         <div><p class="text-sm font-bold text-amber-900">Revisi slip karyawan</p><p class="text-xs text-amber-700">Perubahan belum terlihat oleh karyawan sampai revisi diterbitkan.</p></div>

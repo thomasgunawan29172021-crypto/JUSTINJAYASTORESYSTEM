@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\PayrollBackup;
 use App\Models\PayrollEmployee;
 use App\Models\PayrollEntry;
 use App\Models\PayrollPublication;
 use App\Models\PayrollPublicationNotification;
+use App\Models\PayrollSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -158,6 +160,53 @@ class MySalaryTest extends TestCase
         $this->actingAs($ceo)->post(route('payroll.finish'))->assertRedirect();
 
         $this->assertDatabaseMissing('payroll_publications', ['user_id' => $staff->id, 'period' => '2026-11']);
+    }
+
+    public function test_reopen_withdraws_slips_preserves_edits_and_can_publish_again(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner', ['base_salary' => 3_000_000]);
+        $this->actingAs($ceo)->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+        $entry = PayrollEntry::where('user_id', $staff->id)->firstOrFail();
+        $employee = $entry->payrollEmployee;
+        $employee->debts()->create(['amount' => 500000, 'created_by' => $ceo->id]);
+        $entry->update(['debt_deduction' => 200000]);
+        $this->post(route('payroll.finish'))->assertRedirect();
+        $publication = PayrollPublication::firstOrFail();
+        $period = $entry->payrollPeriod;
+        $next = PayrollEntry::where('user_id', $staff->id)->where('id', '!=', $entry->id)->firstOrFail();
+        $next->update(['overtime_pay' => 123000]);
+        $backupCount = PayrollBackup::count();
+        $this->actingAs($staff)->post(route('payroll.reopen', $period), ['reason' => 'Salah bulan'])->assertForbidden();
+        $this->actingAs($ceo)->post(route('payroll.reopen', $period), [])->assertSessionHasErrors('reason');
+        $this->post(route('payroll.reopen', $period), ['reason' => 'Salah bulan'])->assertRedirect();
+        $this->assertNull($period->fresh()->finished_at);
+        $this->assertSame('2026-11', PayrollSetting::first()->current_period);
+        $this->assertNotNull($publication->fresh()->revoked_at);
+        $this->assertSame($backupCount, PayrollBackup::count());
+        $this->assertSame(123000, $next->fresh()->overtime_pay);
+        $this->assertDatabaseCount('payroll_debt_payments', 0);
+        $this->assertDatabaseHas('payroll_audits', ['event' => 'payroll.reopened', 'period' => '2026-11']);
+        $this->postJson(route('payroll.reopen', $period), ['reason' => 'Ulang'])->assertUnprocessable();
+        $this->postJson(route('payroll.entries.publish-revision', $entry))->assertUnprocessable();
+        $this->actingAs($staff)->get(route('my-salary.index'))->assertOk()->assertSee('Belum ada slip gaji');
+        $this->get(route('my-salary.show', $publication))->assertNotFound();
+        $this->get(route('my-salary.print', $publication))->assertNotFound();
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Rincian gaji November 2026 sudah diterbitkan');
+        $this->assertSame(0, PayrollPublicationNotification::whereNull('read_at')->count());
+        $this->actingAs($ceo)->putJson(route('payroll.entries.update', $entry), $this->entryPayload([
+            'base_salary' => 3200000, 'debt_deduction' => 200000,
+        ]))->assertOk();
+        $this->assertDatabaseCount('payroll_debt_payments', 0);
+        $this->post(route('payroll.finish'))->assertRedirect();
+        $this->assertDatabaseCount('payroll_publications', 1);
+        $this->assertDatabaseCount('payroll_debt_payments', 1);
+        $this->assertNull($publication->fresh()->revoked_at);
+        $this->assertSame(3000000, $publication->fresh()->payload['calculation']['net']);
+        $this->assertSame(1, PayrollPublicationNotification::whereNull('read_at')->count());
+        $this->actingAs($staff)->get(route('my-salary.show', $publication))->assertOk();
+        $this->actingAs($ceo)->post(route('payroll.finish'))->assertRedirect();
+        $this->postJson(route('payroll.reopen', $period), ['reason' => 'Bulan lama'])->assertUnprocessable();
     }
 
     private function user(string $role, array $attributes = []): User

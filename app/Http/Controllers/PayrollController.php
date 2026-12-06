@@ -55,6 +55,7 @@ class PayrollController extends Controller
             'periods' => PayrollPeriod::orderByDesc('period')->get(),
             'rows' => $entries,
             'isCurrent' => $isCurrent,
+            'latestFinished' => PayrollPeriod::whereNotNull('finished_at')->orderByDesc('period')->first(),
             'availableUsers' => User::where('is_active', true)->whereNotIn('id', $enrolledIds)->orderBy('name')->get(),
             'initialUsers' => PayrollEmployee::count() === 0 ? User::where('is_active', true)->orderBy('name')->get() : collect(),
         ]);
@@ -158,7 +159,7 @@ class PayrollController extends Controller
             ]);
             $employee->user?->update(['base_salary' => $data['base_salary']]);
         }
-        if ($period->last_backup_revision > 0 && $employee) {
+        if ($period->finished_at && $employee) {
             $payroll->syncPayment($entry->fresh(['payrollPeriod', 'payrollEmployee.debts', 'payrollEmployee.debtPayments']), $request->user());
         }
         $payroll->markDirty($period, $request->user());
@@ -276,12 +277,21 @@ class PayrollController extends Controller
             ->with('ok', count($result['backups']).' backup immutable dibuat. Payroll berpindah ke '.$result['next_period'].'.');
     }
 
+    public function reopen(Request $request, PayrollPeriod $period, PayrollBackupService $backups)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:1000']]);
+        $backups->reopen($period, $request->user(), $data['reason']);
+
+        return redirect()->route('payroll.index', ['period' => $period->period])
+            ->with('ok', 'Finalisasi dibatalkan. Slip dan notifikasi ditarik; periode kembali aktif untuk diperbaiki.');
+    }
+
     public function publishRevision(Request $request, PayrollEntry $entry, PayrollPublicationService $publications)
     {
         $entry->load('payrollPeriod');
         abort_unless($entry->is_included, 422, 'Karyawan ini sudah dikeluarkan dari periode payroll.');
         abort_unless(
-            $entry->payrollPeriod->finished_at || $entry->payrollPeriod->last_backup_revision > 0,
+            $entry->payrollPeriod->finished_at,
             422,
             'Periode ini belum pernah diselesaikan. Gunakan tombol Selesai Gajian untuk publikasi pertama.'
         );

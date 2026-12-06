@@ -4,8 +4,11 @@ namespace App\Services;
 
 use App\Models\PayrollAudit;
 use App\Models\PayrollBackup;
+use App\Models\PayrollDebtPayment;
 use App\Models\PayrollEmployee;
 use App\Models\PayrollPeriod;
+use App\Models\PayrollPublication;
+use App\Models\PayrollPublicationNotification;
 use App\Models\PayrollSetting;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -154,7 +157,9 @@ class PayrollBackupService
     public function finish(PayrollPeriod $current, User $actor): array
     {
         return DB::transaction(function () use ($current, $actor) {
+            $settings = PayrollSetting::query()->lockForUpdate()->firstOrFail();
             $current = PayrollPeriod::lockForUpdate()->findOrFail($current->id);
+            abort_unless($settings->current_period === $current->period && ! $current->finished_at, 422, 'Periode aktif sudah berubah. Muat ulang halaman payroll.');
             $current->load('entries.payrollEmployee');
             foreach ($current->entries->where('is_included', true) as $entry) {
                 if ($entry->payroll_employee_id) {
@@ -208,6 +213,41 @@ class PayrollBackupService
             ], PayrollPeriod::class, $current->id);
 
             return ['backups' => $backups, 'next_period' => $nextPeriodValue];
+        });
+    }
+
+    public function reopen(PayrollPeriod $period, User $actor, string $reason): void
+    {
+        abort_unless($actor->isCeo(), 403);
+        DB::transaction(function () use ($period, $actor, $reason) {
+            $settings = PayrollSetting::query()->lockForUpdate()->firstOrFail();
+            $period = PayrollPeriod::query()->lockForUpdate()->findOrFail($period->id);
+            $latest = PayrollPeriod::whereNotNull('finished_at')->orderByDesc('period')->first();
+            abort_unless($period->finished_at && $latest?->id === $period->id, 422, 'Hanya finalisasi periode terbaru yang dapat dibatalkan.');
+
+            $publications = PayrollPublication::where('payroll_period_id', $period->id)->get();
+            $payments = PayrollDebtPayment::where('payroll_period_id', $period->id)->where('source', 'payroll')->get();
+            $before = [
+                'current_period' => $settings->current_period,
+                'finished_at' => $period->finished_at->toIso8601String(),
+            ];
+            PayrollPublication::whereIn('id', $publications->modelKeys())->update(['revoked_at' => now()]);
+            PayrollPublicationNotification::whereIn('payroll_publication_id', $publications->modelKeys())
+                ->whereNull('read_at')->update(['read_at' => now(), 'updated_at' => now()]);
+            PayrollDebtPayment::whereIn('id', $payments->modelKeys())->delete();
+            $period->update(['finished_at' => null, 'finished_by' => null, 'is_dirty' => true, 'updated_by' => $actor->id]);
+            $settings->update($period->only(['store_name', 'free_off_days', 'default_off_deduction', 'forfeit_diligence', 'paper_size']) + [
+                'current_period' => $period->period, 'updated_by' => $actor->id,
+            ]);
+            $this->audit->record($actor, 'payroll.reopened', $period->period, null, $before, [
+                'current_period' => $period->period,
+                'finished_at' => null,
+                'reason' => $reason,
+            ], [
+                'reason' => $reason,
+                'withdrawn_publications' => $publications->toArray(),
+                'reversed_debt_payments' => $payments->toArray(),
+            ], PayrollPeriod::class, $period->id);
         });
     }
 }

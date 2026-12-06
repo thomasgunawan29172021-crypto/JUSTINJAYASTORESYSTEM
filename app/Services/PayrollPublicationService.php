@@ -8,6 +8,7 @@ use App\Models\PayrollPublication;
 use App\Models\PayrollPublicationNotification;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class PayrollPublicationService
 {
@@ -29,6 +30,17 @@ class PayrollPublicationService
     }
 
     public function publishEntry(PayrollEntry $entry, User $actor, bool $revision = true): PayrollPublication
+    {
+        return DB::transaction(function () use ($entry, $actor, $revision) {
+            $period = PayrollPeriod::query()->lockForUpdate()->findOrFail($entry->payroll_period_id);
+            abort_unless($period->finished_at, 422, 'Periode belum final. Gunakan Selesai Gajian untuk menerbitkan slip.');
+            $entry->setRelation('payrollPeriod', $period);
+
+            return $this->publishLockedEntry($entry, $actor, $revision);
+        });
+    }
+
+    private function publishLockedEntry(PayrollEntry $entry, User $actor, bool $revision): PayrollPublication
     {
         $entry->loadMissing(['payrollPeriod', 'payrollEmployee.debts', 'payrollEmployee.debtPayments']);
         $period = $entry->payrollPeriod;
@@ -53,6 +65,7 @@ class PayrollPublicationService
             'payload' => $payload,
             'revision' => $nextRevision,
             'published_at' => now(),
+            'revoked_at' => null,
             'published_by' => $actor->id,
         ])->save();
 

@@ -180,7 +180,7 @@ class DashboardController extends Controller
 
     private function salaryOverview(User $user): array
     {
-        $owned = PayrollPublication::query()->where(function ($query) use ($user) {
+        $owned = PayrollPublication::query()->whereNull('revoked_at')->where(function ($query) use ($user) {
             $query->where('user_id', $user->id);
             if ($user->payroll_uuid) {
                 $query->orWhere('account_uuid', $user->payroll_uuid);

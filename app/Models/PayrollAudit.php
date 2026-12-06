@@ -40,6 +40,7 @@ class PayrollAudit extends Model
             'backup.created' => 'Backup payroll dibuat',
             'period.imported' => 'Data periode dipulihkan',
             'payroll.finished' => 'Gajian diselesaikan',
+            'payroll.reopened' => 'Finalisasi gajian dibatalkan dan slip ditarik',
             'payslip.published' => 'Slip gaji diterbitkan',
             'payslip.revision_published' => 'Revisi slip gaji diterbitkan',
         ];
@@ -155,6 +156,8 @@ class PayrollAudit extends Model
             'store_name' => 'Nama toko',
             'paper_size' => 'Ukuran cetakan',
             'period' => 'Periode gaji',
+            'current_period' => 'Bulan aktif',
+            'reason' => 'Alasan pembatalan',
             'next_period' => 'Periode gaji berikutnya',
             'source_period' => 'Periode sumber',
             'amount' => 'Jumlah',

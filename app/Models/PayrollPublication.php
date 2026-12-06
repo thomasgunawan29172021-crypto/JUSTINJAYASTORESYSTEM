@@ -16,6 +16,7 @@ class PayrollPublication extends Model
             'payload' => 'array',
             'revision' => 'integer',
             'published_at' => 'datetime',
+            'revoked_at' => 'datetime',
         ];
     }
 
