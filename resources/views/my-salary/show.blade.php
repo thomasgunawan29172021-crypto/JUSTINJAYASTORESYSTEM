@@ -42,6 +42,7 @@
                 <div class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-t-2 border-emerald-800 pt-4 text-base sm:text-lg"><strong>Gaji bersih (diterima)</strong><strong data-salary-value data-salary-net data-salary-real="{{ $rp($calc['net'] ?? 0) }}" data-salary-mask="Rp ••••••••" class="whitespace-nowrap text-right {{ ($calc['net'] ?? 0) < 0 ? 'text-rose-600' : 'text-emerald-700' }}">Rp ••••••••</strong></div>
                 <p class="text-right text-xs text-slate-500">Sisa utang setelah gajian: <b data-salary-value data-salary-real="{{ $rp($calc['debt_after'] ?? 0) }}" data-salary-mask="Rp ••••••••" class="whitespace-nowrap text-slate-700">Rp ••••••••</b></p>
             </div>
+            @include('my-salary.partials.salary-notes', ['salaryNotes' => $entry['notes'] ?? null])
         </div>
     </section>
 </div>

@@ -108,6 +108,7 @@ class PayrollPublicationService
                 'account_name' => $entry->account_name,
             ],
             'entry' => [
+                'notes' => $entry->notes,
                 'base_salary' => $entry->base_salary,
                 'diligence_pay' => $entry->diligence_pay,
                 'overtime_pay' => $entry->overtime_pay,

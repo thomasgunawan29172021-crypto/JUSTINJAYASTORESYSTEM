@@ -60,6 +60,7 @@
         <div class="row"><span>Potongan kasbon</span><b class="negative">− {{ $rp($calc['debt_deduction'] ?? 0) }}</b></div>
         <div class="row net"><span>GAJI BERSIH DITERIMA</span><b class="{{ ($calc['net'] ?? 0) < 0 ? 'negative' : 'positive' }}">{{ $rp($calc['net'] ?? 0) }}</b></div>
         <div class="foot">Sisa utang setelah gajian: <b>{{ $rp($calc['debt_after'] ?? 0) }}</b></div>
+        @include('my-salary.partials.salary-notes', ['salaryNotes' => $entry['notes'] ?? null])
     </main>
 </body>
 </html>

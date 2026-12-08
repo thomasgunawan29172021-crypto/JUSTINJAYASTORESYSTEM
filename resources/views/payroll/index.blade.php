@@ -257,6 +257,11 @@
                             <p class="mt-2 text-xs font-bold text-rose-300 {{ $calc['net'] < 0 ? '' : 'hidden' }}" data-payroll-negative>⚠ Gaji minus. Sistem tetap mengizinkan, tetapi periksa potongannya.</p>
                         </div>
                     </div>
+                    <div class="mt-4">
+                        <label for="payroll-notes-{{ $entry->id }}" class="mb-1 block text-sm font-bold text-slate-700">Keterangan dari CEO</label>
+                        <textarea id="payroll-notes-{{ $entry->id }}" name="notes" rows="4" class="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" style="resize:vertical" placeholder="Contoh: Gaji pokok, tambahan lembur, dan penjelasan bonus bulan ini.">{{ $entry->notes }}</textarea>
+                        <p class="mt-1 text-xs text-slate-500">Terlihat di rincian dan PDF karyawan setelah gajian atau revisi diterbitkan. Jika kosong, tampil “Tidak ada keterangan”.</p>
+                    </div>
                     <div class="mt-4 flex flex-wrap items-center gap-3">
                         <button class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100">Simpan sekarang</button>
                         <span class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700" data-payroll-save-status><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span data-payroll-save-copy>Tersimpan</span></span>

@@ -183,6 +183,7 @@ class PayrollImportService
                     'account_uuid' => $user->payroll_uuid,
                     'account_name' => $user->name,
                     'payroll_name' => $payrollName,
+                    'notes' => is_string($entryData['notes'] ?? null) ? $entryData['notes'] : null,
                     'base_salary' => $baseSalary,
                     'diligence_pay' => max(0, (int) ($entryData['diligence_pay'] ?? 0)),
                     'overtime_pay' => max(0, (int) ($entryData['overtime_pay'] ?? 0)),

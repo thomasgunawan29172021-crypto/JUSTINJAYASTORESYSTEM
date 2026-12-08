@@ -124,6 +124,7 @@ class PayrollAudit extends Model
         $field = end($segments);
         $labels = [
             'payroll_name' => 'Nama di payroll & cetakan',
+            'notes' => 'Keterangan gaji dari CEO',
             'account_name' => 'Nama akun',
             'display_name' => 'Nama karyawan',
             'base_salary' => 'Gaji pokok',

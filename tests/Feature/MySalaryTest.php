@@ -10,6 +10,8 @@ use App\Models\PayrollPublication;
 use App\Models\PayrollPublicationNotification;
 use App\Models\PayrollSetting;
 use App\Models\User;
+use App\Services\PayrollBackupService;
+use App\Services\PayrollImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -87,6 +89,50 @@ class MySalaryTest extends TestCase
         $this->actingAs($alvin)->get(route('my-salary.print', $alvinPublication))
             ->assertOk()->assertSee('Cetak / Simpan PDF');
         $this->assertNotNull(PayrollPublicationNotification::where('user_id', $alvin->id)->firstOrFail()->read_at);
+    }
+
+    public function test_ceo_notes_are_private_published_snapshots_and_can_be_revised(): void
+    {
+        $ceo = $this->user('ceo');
+        $staff = $this->user('frontliner');
+        $other = $this->user('frontliner');
+        $this->actingAs($ceo)->post(route('payroll.onboard'), ['user_ids' => [$staff->id]])->assertSessionHasNoErrors();
+        $entry = PayrollEntry::where('user_id', $staff->id)->firstOrFail();
+        $notes = "Bonus penjualan November\n<script>alert('test')</script>\n".trim(str_repeat('Penjelasan gaji. ', 100));
+        $this->putJson(route('payroll.entries.update', $entry), $this->entryPayload(['notes' => $notes]))->assertOk();
+        $this->assertSame($notes, $entry->fresh()->notes);
+        $this->get(route('payroll.entries.print', $entry))->assertOk()->assertSee($notes)->assertDontSee('<script>alert', false);
+        $this->get(route('payroll.print', ['period' => '2026-11', 'type' => 'summary']))->assertOk()->assertDontSee('Bonus penjualan November');
+        $this->actingAs($staff)->putJson(route('payroll.entries.update', $entry), $this->entryPayload(['notes' => 'Tidak boleh']))->assertForbidden();
+        $this->get(route('my-salary.index'))->assertOk()->assertDontSee('Bonus penjualan November');
+        $this->actingAs($ceo)->post(route('payroll.finish'))->assertRedirect();
+        $publication = PayrollPublication::where('user_id', $staff->id)->firstOrFail();
+        $this->assertSame($notes, $publication->payload['entry']['notes']);
+        $nextEntry = PayrollEntry::where('user_id', $staff->id)->where('id', '!=', $entry->id)->firstOrFail();
+        $this->assertNull($nextEntry->notes);
+        $snapshot = app(PayrollBackupService::class)->snapshot($entry->payrollPeriod);
+        $this->assertSame($notes, $snapshot['employees'][0]['entry']['notes']);
+        foreach (['my-salary.show', 'my-salary.print'] as $route) {
+            $this->actingAs($staff)->get(route($route, $publication))->assertOk()->assertSee($notes)->assertDontSee('<script>alert', false);
+            $this->actingAs($other)->get(route($route, $publication))->assertForbidden();
+        }
+        $this->actingAs($ceo)->putJson(route('payroll.entries.update', $entry), $this->entryPayload(['notes' => 'Catatan revisi']))->assertOk();
+        $this->actingAs($staff)->get(route('my-salary.show', $publication))->assertSee($notes)->assertDontSee('Catatan revisi');
+        $this->actingAs($ceo)->post(route('payroll.entries.publish-revision', $entry))->assertRedirect();
+        $this->actingAs($staff)->get(route('my-salary.show', $publication))->assertSee('Catatan revisi')->assertDontSee('Bonus penjualan November');
+        $this->get(route('my-salary.print', $publication))->assertSee('Catatan revisi');
+        $this->actingAs($ceo)->get(route('payroll.audit'))->assertOk()->assertSee('Keterangan gaji dari CEO');
+        $this->putJson(route('payroll.entries.update', $entry), $this->entryPayload(['notes' => '']))->assertOk();
+        $this->post(route('payroll.entries.publish-revision', $entry))->assertRedirect();
+        $this->actingAs($staff)->get(route('my-salary.show', $publication))->assertSee('Tidak ada keterangan');
+        $this->get(route('my-salary.print', $publication))->assertSee('Tidak ada keterangan');
+        // Publications created before notes existed remain readable.
+        $payload = $publication->fresh()->payload;
+        unset($payload['entry']['notes']);
+        $publication->update(['payload' => $payload]);
+        $this->get(route('my-salary.show', $publication))->assertOk()->assertSee('Tidak ada keterangan');
+        $restored = app(PayrollImportService::class)->apply($snapshot, [0 => $staff->id], '2026-10', $ceo);
+        $this->assertSame($notes, $restored->entries()->firstOrFail()->notes);
     }
 
     public function test_salary_history_defaults_to_newest_and_can_be_sorted_oldest_first(): void

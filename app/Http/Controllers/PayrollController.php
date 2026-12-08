@@ -120,6 +120,7 @@ class PayrollController extends Controller
         ]);
         $data = $request->validate([
             'payroll_name' => ['required', 'string', 'max:100'],
+            'notes' => ['sometimes', 'nullable', 'string'],
             'base_salary' => ['required', 'integer', 'min:0'],
             'diligence_pay' => ['required', 'integer', 'min:0'],
             'overtime_pay' => ['required', 'integer', 'min:0'],
