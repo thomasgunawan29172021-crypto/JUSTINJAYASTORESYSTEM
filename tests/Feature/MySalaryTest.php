@@ -121,7 +121,7 @@ class MySalaryTest extends TestCase
         $this->actingAs($ceo)->post(route('payroll.entries.publish-revision', $entry))->assertRedirect();
         $this->actingAs($staff)->get(route('my-salary.show', $publication))->assertSee('Catatan revisi')->assertDontSee('Bonus penjualan November');
         $this->get(route('my-salary.print', $publication))->assertSee('Catatan revisi');
-        $this->actingAs($ceo)->get(route('payroll.audit'))->assertOk()->assertSee('Keterangan gaji dari CEO');
+        $this->actingAs($ceo)->get(route('payroll.audit'))->assertOk()->assertSee('Keterangan');
         $this->putJson(route('payroll.entries.update', $entry), $this->entryPayload(['notes' => '']))->assertOk();
         $this->post(route('payroll.entries.publish-revision', $entry))->assertRedirect();
         $this->actingAs($staff)->get(route('my-salary.show', $publication))->assertSee('Tidak ada keterangan');

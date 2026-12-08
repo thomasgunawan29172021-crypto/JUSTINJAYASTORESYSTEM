@@ -258,7 +258,7 @@
                         </div>
                     </div>
                     <div class="mt-4">
-                        <label for="payroll-notes-{{ $entry->id }}" class="mb-1 block text-sm font-bold text-slate-700">Keterangan dari CEO</label>
+                        <label for="payroll-notes-{{ $entry->id }}" class="mb-1 block text-sm font-bold text-slate-700">Keterangan</label>
                         <textarea id="payroll-notes-{{ $entry->id }}" name="notes" rows="4" class="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" style="resize:vertical" placeholder="Contoh: Gaji pokok, tambahan lembur, dan penjelasan bonus bulan ini.">{{ $entry->notes }}</textarea>
                         <p class="mt-1 text-xs text-slate-500">Terlihat di rincian dan PDF karyawan setelah gajian atau revisi diterbitkan. Jika kosong, tampil “Tidak ada keterangan”.</p>
                     </div>
